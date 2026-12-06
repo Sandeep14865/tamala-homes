@@ -21,7 +21,7 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), Framer Mo
 | `src/smooth.js` | Smooth wheel scrolling (Lenis) and the site's own scroll helpers |
 | `src/Legal.jsx` | Privacy, terms, credits |
 | `src/content.js`, `src/data.js` | Page copy; flats, plans, map, contacts |
-| `src/three/*` | Imperative three.js scenes, each with `dispose()` |
+| `src/three/*` | Imperative three.js scenes, each with `dispose()`; `plankit.js` builds the furnished floor plans |
 | `src/styles.css` | All styles, one file |
 
 Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
@@ -56,7 +56,8 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - **Build stages:** the heading and the four stage titles are turmeric; photos change with a wipe, never a blend.
 - **Contrast:** text must pass WCAG AA (muted grey is `#56665e`). The one exception is turmeric text on the light background, the client's choice.
 - **Enquiries go through WhatsApp:** the visit form and the "Ask about this flat" button open a pre-filled WhatsApp message; email is only a fallback link.
-- **Floor plans add up:** carpet area is worked out from the drawn rooms and shown next to the balcony and the super built-up figure. Wall tops are drawn dark, like a plan.
+- **Floor plans add up:** carpet area is worked out from the drawn rooms (`open` rooms, the balconies and sit-out, are left out and shown apart) next to the super built-up figure.
+- **Floor plans are furnished, Vastu-aligned and cheap to draw (Dec 2026):** both flats in `PLANS` (`src/data.js`) have an east entrance, pooja room in the north-east, kitchen in the south-east, master bedroom in the south-west, with every door, window and piece of furniture listed (the format is explained above `PLANS`). `src/three/plankit.js` builds a plan once into three draw calls: all solid parts in one vertex-coloured geometry, all glass in another, and the floor as one painted canvas texture (oak planks, tiles, marble, deck) with soft contact shadows baked in. Walls are cut at 4.2 ft with dark cut tops, 9 inch outside and 4.5 inch inside. The layout view adds a drawn layer of door swings; a picked room gets one turmeric plane; a compass turns with the model. New furniture goes in `ITEMS` in `plankit.js`. After changing a plan, run `node scripts/posters.mjs` for its poster.
 - **Raised sheets:** cards and panels float above the page, sharing `--sheet`, `--lift` and `--edge`. Things you click as a whole (project cards, gallery photos) lean toward the mouse (`Tilt` / `useTilt`); maps and 3D views you drag stay level.
 - **Signature moments (`src/fx.jsx`):** chapter lines on every heading (`Head chapter={[n, 'Name']}`), dark sections rising on a curved edge (`Dome`), the promise photo opening out of the leaf (`Leaf`), one giant italic word measured to the width (`Giant`), marquee bands alternating serif italic and condensed caps (`Marquee`), the footer name over towers at dusk.
 - **Nav:** a full-width bar over the hero; past it, a floating glass capsule.

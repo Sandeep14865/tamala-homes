@@ -118,7 +118,7 @@ function Plans({ page }) {
   return (
     <section className="section" id="plans" aria-labelledby="plans-h">
       <div className="wrap">
-        <Head id="plans-h" chapter={[3, 'Floor plans']} text="Floor plans for *2 and 3 BHK*" lead="Turn the plan or switch to the layout. Every flat has a pooja room." />
+        <Head id="plans-h" chapter={[3, 'Floor plans']} text="Floor plans for *2 and 3 BHK*" lead="Turn the plan or switch to the layout. Both follow Vastu: the entrance faces east, the pooja room sits in the north-east, the kitchen in the south-east and the master bedroom in the south-west." />
         <div className="split split--viz">
           <Rise className="panel">
             <div className="seg-row">
@@ -128,19 +128,19 @@ function Plans({ page }) {
             {/* the three areas a buyer compares: carpet (the rooms inside the walls, as RERA counts it), the balcony, and the
                 super built-up figure the flat is sold by. Carpet is worked out from the plan itself, so the numbers always add up */}
             {(() => {
-              const sq = r => r.w * r.d, bal = plan.rooms.filter(r => r.id === 'balcony').reduce((s, r) => s + sq(r), 0);
-              const carpet = plan.rooms.reduce((s, r) => s + sq(r), 0) - bal;
+              const sq = r => r.w * r.d, open = plan.rooms.filter(r => r.open), bal = open.reduce((s, r) => s + sq(r), 0);
+              const carpet = plan.rooms.filter(r => !r.open).reduce((s, r) => s + sq(r), 0);
               return (
                 <ul className="rows rows--tight">
                   <li><span>Carpet area</span><span className="num">{Math.round(carpet).toLocaleString('en-IN')} sq ft</span></li>
-                  <li><span>Balcony</span><span className="num">{Math.round(bal).toLocaleString('en-IN')} sq ft</span></li>
+                  <li><span>{open.length > 1 ? 'Balconies' : 'Balcony'}</span><span className="num">{Math.round(bal).toLocaleString('en-IN')} sq ft</span></li>
                   <li><span>Super built-up area</span><span className="num">{plan.area.toLocaleString('en-IN')} sq ft</span></li>
                 </ul>
               );
             })()}
             <ul className="rows rows--tight rows--hover" aria-label="Rooms" onMouseLeave={() => setRoom(null)}>
               <AnimatePresence mode="popLayout" initial={false}>
-                {plan.rooms.map((r, i) => (
+                {plan.rooms.filter(r => r.list !== false).map((r, i) => (
                   <motion.li key={`${bhk}-${r.id}`} className={room === r.id ? 'is-on' : undefined}
                     initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, delay: 0.02 * i }}
                     onMouseEnter={() => setRoom(r.id)}>
@@ -154,7 +154,7 @@ function Plans({ page }) {
             </ul>
             <p className="links"><a className="link" href={`${BASE}/brochures/${page.key}.pdf`} download>Download the {page.short} brochure<Arrow /></a></p>
           </Rise>
-          <Viz kind="plan" what="plan" mode={mode} poster={BASE + "/media/posters/plan.webp"} alt="A 3 BHK floor plan shown in 3D with its walls cut away" load={load}
+          <Viz kind="plan" what="plan" mode={mode} poster={BASE + "/media/posters/plan.webp"} alt="A furnished 3 BHK floor plan in 3D with its walls cut away: living room and balcony to the north, kitchen in the south-east, master bedroom in the south-west" load={load}
             onView={v => { view.current = v; if (v) { v.show(st.current.bhk); v.setView(st.current.mode); v.onPick = rid => setRoom(rid); } }} />
         </div>
       </div>

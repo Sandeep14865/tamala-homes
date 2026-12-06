@@ -55,9 +55,11 @@ export function createViewer(frame, {
     orthoCam.position.set(t.x, t.y + 100, t.z + 0.0001); orthoCam.up.set(0, 0, -1); orthoCam.lookAt(t);
   }
 
+  const fits = [];
   function size() {
     const w = frame.clientWidth, h = frame.clientHeight;
     if (!w || !h) return;
+    for (const f of fits) f(w, h, state);                              // a view may refit to the new shape first
     renderer.setSize(w, h, false);
     persp.aspect = w / h; persp.updateProjectionMatrix();
     const s = state.orthoSize, a = w / h;
@@ -113,14 +115,14 @@ export function createViewer(frame, {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const h = ray.intersectObjects(pickables, false)[0];
-    return h ? h.object : null;
+    return ray.intersectObjects(pickables, false)[0] || null;
   }
-  canvas.addEventListener('click', e => { if (!moved && onPick) onPick(hit(e)); }, sig);
+  // pickers get the object and the whole hit (its point, for a view that picks by where on a mesh it was hit)
+  canvas.addEventListener('click', e => { if (!moved && onPick) { const h = hit(e); onPick(h ? h.object : null, h); } }, sig);
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || drag || !onHover) return;
-    const o = hit(e);
-    if (o !== hovered) { hovered = o; onHover(o); canvas.style.cursor = o ? 'pointer' : 'grab'; dirty = true; wake(); }
+    const h = hit(e), o = h ? h.object : null;
+    if (o !== hovered) { hovered = o; onHover(o, h); canvas.style.cursor = o ? 'pointer' : 'grab'; dirty = true; wake(); }
   }, sig);
   canvas.addEventListener('pointerleave', () => { if (onHover && hovered) { hovered = null; onHover(null); dirty = true; wake(); } }, sig);
 
@@ -157,6 +159,8 @@ export function createViewer(frame, {
     (window.__views ||= []).push({
       frame,
       snap() { place(); renderer.render(scene, camera); for (const f of after) f(camera); return canvas.toDataURL('image/webp', 0.82); },
+      // what the last frame cost: draw calls and triangles
+      info() { place(); renderer.render(scene, camera); const r = renderer.info.render; return { calls: r.calls, triangles: r.triangles }; },
     });
   }
 
@@ -177,6 +181,9 @@ export function createViewer(frame, {
     turn(delta) { goal.yaw += delta; dirty = true; wake(); },
     setOrtho(on) { camera = on ? orthoCam : persp; canvas.style.cursor = on ? 'default' : 'grab'; dirty = true; wake(); },
     setOrthoSize(s) { state.orthoSize = s; size(); },
+    // fn(width, height, state) runs on every resize before the cameras take the new shape
+    fit(fn) { fits.push(fn); size(); },
+    refit() { size(); },
     invalidate() { dirty = true; wake(); },
     // React unmounts a view on every route change: free the GPU context, observers and listeners
     dispose() {
