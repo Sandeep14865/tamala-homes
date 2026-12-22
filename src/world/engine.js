@@ -8,11 +8,12 @@ import {
 } from 'three';
 import { U, setTier } from './materials.js';
 
-// how much a machine is asked to do; the governor steps down when frames come late
+// how much a machine is asked to do; the governor steps down when frames come late. dpr is the sharpness on a large screen;
+// a small one is drawn sharper, up to px pixels in all
 export const TIERS = {
-  high: { dpr: 1.6, shadow: 2048, msaa: 4, block: 10, taps: 18, blur: true },
-  mid: { dpr: 1.3, shadow: 1536, msaa: 4, block: 8, taps: 14, blur: true },
-  low: { dpr: 1.15, shadow: 1024, msaa: 2, block: 6, taps: 10, blur: false },
+  high: { dpr: 1.6, px: 3.3e6, shadow: 2048, msaa: 4, block: 10, taps: 18, blur: true },
+  mid: { dpr: 1.3, px: 0.95e6, shadow: 1536, msaa: 4, block: 8, taps: 14, blur: true },
+  low: { dpr: 1.15, px: 0.4e6, shadow: 1024, msaa: 2, block: 6, taps: 10, blur: false },
 };
 
 const FS = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -90,10 +91,11 @@ export function createEngine(canvas, tierName) {
       col += (h(gl_FragCoord.xy + fract(time) * 91.) - .5) * grain;
       gl_FragColor = vec4(mix(col, veilC, veil), 1.); }`,
     { t: { value: null }, a: { value: null }, b: { value: null }, c: { value: null }, e: { value: null }, res: { value: new Vector2() }, time: { value: 0 }, bloom: { value: 1 }, tilt: { value: 0.6 }, focus: { value: 0.5 }, grain: { value: 0.02 }, veil: { value: 0 }, veilC: { value: new Vector3() } });
-  let W = 0, H = 0, scale = 1;
+  let W = 0, H = 0, scale = 1, least = 0.6;
   function size(w, h) {
     W = w; H = h;
-    const d = Math.min(devicePixelRatio || 1, tier.dpr) * scale, pw = Math.max(2, Math.round(w * d)), ph = Math.max(2, Math.round(h * d));
+    const most = Math.min(devicePixelRatio || 1, Math.max(tier.dpr, Math.min(2, Math.sqrt(tier.px / (w * h))))), d = most * scale, pw = Math.max(2, Math.round(w * d)), ph = Math.max(2, Math.round(h * d));
+    least = Math.min(0.6, (tier.dpr * 0.6) / most);
     gl.setSize(pw, ph, false);
     if (main) main.dispose(); mips.forEach(m => m.dispose());
     main = rt(pw, ph, { depthBuffer: true, samples: tier.msaa });
@@ -118,7 +120,7 @@ export function createEngine(canvas, tierName) {
       if (height) twin(height, tall);
       return mesh;
     },
-    set scale(s) { scale = s; if (W) size(W, H); }, get scale() { return scale; }, get tier() { return tier; }, get size2() { return [W, H]; },
+    set scale(s) { scale = s; if (W) size(W, H); }, get scale() { return scale; }, get least() { return least; }, get tier() { return tier; }, get size2() { return [W, H]; },
     info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }),
     dispose() { main && main.dispose(); mips.forEach(m => m.dispose()); [hm, hb, hc, lm, sh].forEach(t => t.dispose()); [scene, casters, tall, lamps].forEach(s => s.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); })); gl.dispose(); gl.forceContextLoss(); },
   };

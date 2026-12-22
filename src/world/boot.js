@@ -10,6 +10,7 @@ import { sunAt, toVec, lightAt } from './sun.js';
 export function pickTier() {
   const q = new URLSearchParams(location.search).get('tier'); if (q) return q;
   const touch = matchMedia('(pointer: coarse)').matches, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  if (touch && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) return 'mid';   // Safari hides how many cores there are; the chips are quick
   return touch || cores < 6 || mem < 4 ? (cores >= 6 && mem >= 4 ? 'mid' : 'low') : 'high';
 }
 const V = new Vector3(), T = new Vector3(), rad = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t, ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -90,7 +91,7 @@ export async function boot(canvas) {
     for (const f of labels) f();
 
     /* keep watch on the frame rate */
-    if (open >= 1 && blend >= 1 && document.visibilityState === 'visible') { slow += dt; if (++count === 45) { const ms = (slow / 45) * 1000; if (ms > 21 && E.scale > 0.6) { E.scale = Math.max(0.6, E.scale - 0.12); good = 0; } else if (ms < 17.4 && E.scale < 1 && ++good > 8) { E.scale = Math.min(1, E.scale + 0.06); good = 0; } slow = count = 0; } }
+    if (open >= 1 && blend >= 1 && document.visibilityState === 'visible' && !stage.resting) { slow += dt; if (++count === 45) { const ms = (slow / 45) * 1000; if (ms > 21 && E.scale > E.least) { E.scale = Math.max(E.least, E.scale - (ms > 32 ? 0.24 : 0.12)); good = 0; } else if (ms < 17.4 && E.scale < 1 && ++good > 8) { E.scale = Math.min(1, E.scale + 0.06); good = 0; } slow = count = 0; } }
     return pose.hour;
   }
   const api = {

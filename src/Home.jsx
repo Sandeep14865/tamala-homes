@@ -108,7 +108,7 @@ function Flat() {
     <Beat id="flat" name="flats" h={3.4} stop={0.46} className="beat--side beat--flat" label="flat-h">
       <Mist to={0.26} />
       <Show from={0.03} to={0.27} className="side wrap"><h2 className="lift">One flat, taken out of the tower</h2></Show>
-      <Rooms />
+      <Rooms beat="flat" />
       <Show from={0.4} to={0.88} rise={30} className="tool"><SunTool head="Watch the sun cross your flat" id="flat-h" /></Show>
     </Beat>
   );
@@ -133,23 +133,34 @@ function Life() {
 /* ---------- dusk: the town, and how long it takes to get around it ---------- */
 const PIN = ['station', 'hospital', 'brodipet', 'ring', 'nh16'];
 const PLACE = { arundelpet: [AT.arundelpet[0] + 4, 34, AT.arundelpet[1]], 'amaravati-road': [AT.amaravati[0], 44, AT.amaravati[1]], gorantla: [-16, 56, -716] };
-function Pins({ sel, to }) {
+function Pins({ sel, to, away }) {
   const refs = useRef({}), live = useStage(s => s.state) === 'live', { p } = useBeat();
-  // each name stands to the right of its place, or to the left where it would run off the screen; a place the card covers is left out
-  useEffect(() => { if (!live) return; let wide = {}, card = null, seen = 0; const again = () => { wide = {}; seen = 0; }; addEventListener('resize', again);
+  // each name stands to the right of its place, or to the left where it would run off the screen or into another name. Where
+  // there is room on neither side only the light stays, unless it was picked. A place the card covers is left out
+  useEffect(() => { if (!live) return; let size = {}, card = null, seen = 0, wait = 0; const side = {}, again = () => { size = {}; seen = wait = 0; }; addEventListener('resize', again);
     const off = stage.engine.label(() => {
       const v = p.get(), on = v > 0.2 && v < 1 ? Math.min(1, (v - 0.2) * 9) : 0;
-      if (on && !seen++) { const c = document.querySelector('.town__card'); card = c && innerWidth > innerHeight * 0.92 && innerWidth > 860 ? c.getBoundingClientRect().right : 0; }
-      for (const k in refs.current) {
-        const el = refs.current[k]; if (!el) continue; if (!on) { el.style.opacity = 0; continue; }
-        const a = PLACE[k] || [AT[k][0], 12, AT[k][1]], q = stage.engine.where(a), hid = !q || q[0] < card + 8; el.style.opacity = hid ? 0 : on; if (!q) continue;
-        el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; wide[k] = wide[k] || el.firstChild.offsetWidth; el.classList.toggle('is-left', q[0] + wide[k] + 22 > innerWidth && q[0] - wide[k] - 22 > card);
+      if (on && !seen++) { const c = document.querySelector('.town__card'); card = c && innerWidth > innerHeight * 0.92 ? c.getBoundingClientRect().right : 0; }
+      const at = {}, names = Object.keys(refs.current).filter(k => refs.current[k]);
+      for (const k of names) {
+        const el = refs.current[k]; if (!on) { el.style.opacity = 0; continue; }
+        const q = stage.engine.where(PLACE[k] || [AT[k][0], 12, AT[k][1]]), hid = !q || q[0] < card + 8; el.style.opacity = hid ? 0 : on; if (!q) continue;
+        el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; if (!hid) at[k] = q;
+      }
+      if (!on || wait-- > 0) return; wait = 20;
+      // the three projects choose first, then the place that was picked, then the rest
+      const put = [], picked = k => refs.current[k].classList.contains('is-on'), order = Object.keys(at).sort((a, b) => (picked(b) - picked(a)) || (!!PLACE[b] - !!PLACE[a]));
+      for (const k of order) {
+        const el = refs.current[k], b = el.firstChild, [x, y] = at[k], s = size[k] = size[k] || [b.offsetWidth, b.offsetHeight];
+        const box = left => (left ? [x - 12 - s[0], x - 12] : [x + 12, x + 12 + s[0]]), free = left => { const [l, r] = box(left); return l > card + 6 && r < innerWidth - (stage.tall ? 6 : 20) && !put.some(o => l < o[1] + 4 && r > o[0] - 4 && Math.abs(y - o[2]) < s[1] + 1); };
+        const was = side[k] || 0, now = free(was) ? was : free(!was) ? !was : null, left = now === null ? x + 18 + s[0] > innerWidth : now;
+        el.classList.toggle('is-shy', now === null && !picked(k)); el.classList.toggle('is-left', !!left); if (now !== null) side[k] = now; if (now !== null || picked(k)) put.push([...box(left), y]);
       }
     });
     return () => { off(); removeEventListener('resize', again); };
   }, [live, p, sel]);
-  return <div className="pins" aria-hidden="true">{ORDER.map(k => <span key={k} className={`pin pin--home${sel === k ? ' is-on' : ''}`} ref={el => { refs.current[k] = el; }}><b>{PAGES[k].short}</b></span>)}
-    {MAP.landmarks.map((l, i) => <span key={l.name} className={`pin${to === i ? ' is-on' : to >= 0 ? ' is-off' : ''}`} ref={el => { refs.current[PIN[i]] = el; }}><b>{l.name}<em className="num">{l.min[sel]} min</em></b></span>)}</div>;
+  return <div className="pins" aria-hidden="true" style={away ? { visibility: 'hidden' } : undefined}>{ORDER.map(k => <span key={k} className={`pin pin--home${sel === k ? ' is-on' : ''}`} ref={el => { refs.current[k] = el; }}><b>{PAGES[k].short}</b></span>)}
+    {MAP.landmarks.map((l, i) => <span key={l.name} className={`pin${to === i ? ' is-on' : to >= 0 ? ' is-off' : ''}`} ref={el => { refs.current[PIN[i]] = el; }}><b>{l.name.startsWith('Government ') && <i>Government </i>}{l.name.replace('Government ', '')}<em className="num">{l.min[sel]} min</em></b></span>)}</div>;
 }
 const enc = encodeURIComponent, inGuntur = q => `${q}, Guntur, Andhra Pradesh`;
 function Town() {
@@ -161,7 +172,7 @@ function Town() {
   const keys = e => { const i = ORDER.indexOf(sel), n = ORDER.length, j = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key]; if (j === undefined) return; e.preventDefault(); pick(ORDER[j]); document.getElementById(`map-tab-${ORDER[j]}`).focus(); };
   return (
     <>
-      <Pins sel={sel} to={to} />
+      <Pins sel={sel} to={to} away={map} />
       <Show from={0.16} to={0.97} className="town wrap">
         <div className="slab town__card">
           <h2 id="map-h">Where we build in Guntur</h2>

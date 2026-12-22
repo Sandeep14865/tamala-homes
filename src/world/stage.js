@@ -3,6 +3,7 @@
 // camera, the sun, the building and the flat. It also runs where the model can't (no WebGL): the hour and the colours still
 // follow the scroll. Light on its own; the model itself loads later (boot.js).
 import { dayOf, lightAt, sunAt, css } from './sun.js';
+import { scrollToY } from '../smooth.js';
 
 const now = new Date();
 const subs = new Set(), frames = new Set();
@@ -34,34 +35,42 @@ function curve(x, v) {
 // what every value is until a shot says otherwise
 const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, hand: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5 };
 const KEYS = Object.keys(REST);
-let script = null, curves = null, marks = [], walls = [], drift = null, watch = null;
-export function direct(make, key) { script = make; stage.key = key; curves = null; measure(); }
+let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
+export function direct(make, key) { script = make; stage.key = key; curves = kept = null; measure(); }
 export function measure() {
   if (!script) return;
   const before = curves && Y !== null && !stage.calm ? sample(Y) : null;
-  const W = innerWidth, H = innerHeight; stage.tall = W / H < 0.92;
-  const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], docH = document.documentElement.scrollHeight - H; marks = [];
+  // the model is drawn as tall as the window gets when a phone's browser puts its bars away (100lvh)
+  const W = innerWidth, H = innerHeight, full = document.querySelector('.world')?.clientHeight || H; stage.tall = W / H < 0.92;
+  const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], docH = document.documentElement.scrollHeight - H; marks = []; spans = {}; tallness = H;
+  let beat = null, fit = null, stick = null;
   for (const s of shots) {
     const el = document.querySelector(`[data-beat="${s.beat}"]`); if (!el) continue;
     const r = el.getBoundingClientRect(), top = r.top + scrollY, y = Math.min(docH, Math.max(0, s.from === 'enter' ? top - H + s.t * r.height : top + s.t * Math.max(0, r.height - H)));
     for (const k of KEYS) if (s[k] !== undefined) last[k] = s[k];
     if (stage.tall && s.p) for (const k of KEYS) if (s.p[k] !== undefined) last[k] = s.p[k];
-    // on a phone a card takes the lower part of the screen: the subject is centred in what is left above it, and made smaller if it must be.
-    // fit: the card, the subject's height over the screen's width, and how far its middle stands from the point looked at
-    if (stage.tall && s.p && s.p.fit) { const [sel, need, off] = s.p.fit, c = document.querySelector(sel); if (c) { watch && watch.observe(c); const free = Math.max(120, H - c.offsetHeight - 78), k = Math.max(1, (need * W * 1.04) / free); last.w *= k; last.sy = (66 + free / 2 - (off * W) / k) / H - 0.5; } }
-    x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...last, w: Math.log(last.w), hour: num(last.hour), r: last.r || last.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]);
+    // on a phone the words take the lower part of the screen. The haze behind them is made as tall as they are (--words), and
+    // the subject is centred in what is left above them, smaller if it must be. fit holds for the whole scene: the words, the
+    // subject's height over the screen's width, and how far its middle stands below the point looked at (scripts.js)
+    if (s.beat !== beat) { beat = s.beat; fit = null; spans[beat] = [top, r.height]; stick = el.querySelector('.beat__stick'); const c = stick && stick.querySelector(':scope > .side'); if (c) { stick.style.setProperty('--words', `${c.offsetHeight}px`); if (watch && !c.matches('.build')) watch.observe(c); } }
+    const row = { ...last };
+    if (s.p && s.p.fit !== undefined) fit = s.p.fit;
+    if (stage.tall && fit) { const c = el.querySelector(fit[0]); if (c) { if (watch && !c.matches('.build')) watch.observe(c); const free = Math.max(110, stick.offsetHeight - c.offsetHeight - 78), k = Math.max(1, (fit[1] * W * 1.04) / free); row.w *= k; row.sy = (66 + free / 2 - (fit[2] * W) / k) / full - 0.5; } }
+    x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...row, w: Math.log(row.w), hour: num(row.hour), r: row.r || row.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]);
   }
   // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
   walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
   if (!x.length) return;
   curves = Object.fromEntries(KEYS.map(k => [k, curve(x, rows.map(r => r[k]))])); stage.holds = x;
+  // a phone turned on its side, or a window made another shape: every scene has a new length, so the visitor is taken to the point of the day they were at
+  if (kept !== null) { const i = Math.min(x.length - 2, Math.floor(kept)), y = x[i] + (kept - i) * (x[i + 1] - x[i]); kept = null; if (Math.abs(y - scrollY) > 4) { scrollToY(y, { immediate: true }); was = Y = y; } }
   // the same page laid out anew (a font arrived, a card grew, the window changed): glide to the new framing, never jump
   if (before) { const after = sample(Y); drift = {}; for (const k of KEYS) drift[k] = k === 'w' ? Math.log(before.w / after.w) : before[k] - after[k]; }
 }
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
 /* ---------- one loop for everything that follows the scroll ---------- */
-let raf = 0, last = 0, Y = null, was = 0, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
+let raf = 0, last = 0, woke = 0, skip = false, Y = null, was = 0, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
 const root = document.documentElement;
 function paint(hour, night, L) {
   // the page wears the colours of the hour; written only when they have really moved, a style change is never free
@@ -74,11 +83,14 @@ function paint(hour, night, L) {
 }
 function loop(t) {
   raf = requestAnimationFrame(loop);
+  if (document.hidden) return;   // some windows go on asking for pictures nobody can see
+  // nobody has touched the page for a while: the model goes on living at half the frames, and the machine stays cool
+  stage.resting = t - woke > 20000; if (stage.resting && (skip = !skip)) return;
   const dt = Math.min(0.05, (t - (last || t)) / 1000 || 0.016); last = t;
   const y = scrollY;
   // a leap of more than a screen in one frame (the End key, tabbing to the next button): the page is simply there, and the camera flies after it
   if (curves && Y !== null && !stage.jump && !stage.calm && Math.abs(y - was) > innerHeight * 1.4) { const a = sample(Y), b = sample(y), d = drift || {}; drift = {}; for (const k of KEYS) drift[k] = (d[k] || 0) + (k === 'w' ? Math.log(a.w / b.w) : a[k] - b[k]); Y = y; }
-  was = y; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
+  was = stage.y = y; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
   // on the first screen the page's own button is right there, so the one in the bar steps aside
   const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
   // while a wall is under the bar at the top, the bar takes the wall's colour
@@ -99,9 +111,16 @@ export function run() {
   let tm = 0; const again = () => { clearTimeout(tm); tm = setTimeout(measure, 120); };
   let W = innerWidth, H = innerHeight; const touch = matchMedia('(pointer: coarse)').matches;
   // a phone's address bar comes and goes as you scroll: only a real change of size counts
-  addEventListener('resize', () => { if (touch && innerWidth === W && Math.abs(innerHeight - H) < 170) return; W = innerWidth; H = innerHeight; again(); }); watch = new ResizeObserver(again); watch.observe(document.body);
+  addEventListener('resize', () => { if (touch && innerWidth === W && Math.abs(innerHeight - H) < 170) return; W = innerWidth; H = innerHeight;
+    // between which two shots, and how far: not on a page of text, where the browser holds the line being read
+    const x = stage.holds; if (kept === null && curves && Y > 4 && x.length > 1 && marks[0][0] !== 'doc') { let i = 0; while (i < x.length - 2 && x[i + 1] <= Y) i++; kept = i + Math.min(1, Math.max(0, (Y - x[i]) / (x[i + 1] - x[i]))); }
+    again(); }); watch = new ResizeObserver(again); watch.observe(document.body);
   let state = stage.state; stage.on(() => { if (stage.state !== state) { state = stage.state; again(); } });
+  for (const e of ['scroll', 'wheel', 'pointermove', 'pointerdown', 'touchstart', 'keydown']) addEventListener(e, () => { woke = performance.now(); }, { passive: true, capture: true });
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { stage.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1]; stage.seen = performance.now(); } }, { passive: true });
   document.fonts?.ready.then(measure);
 }
+// how far a scene still has to slide before it stands still (or has slid away since): what is held to the model takes it off.
+// Worked out from what is known, because asking the page for it in every frame would make it lay itself out twice
+export const slid = beat => { const s = spans[beat]; if (!s) return 0; const d = stage.y - s[0], run = Math.max(0, s[1] - tallness); return d < 0 ? -d : d > run ? run - d : 0; };
 export const beatY = id => { const el = document.querySelector(`[data-beat="${id}"]`); return el ? el.getBoundingClientRect().top + scrollY : 0; };

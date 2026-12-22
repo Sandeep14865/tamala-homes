@@ -55,13 +55,14 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - **The sun is real.** Light, shadow and the sentence under the sun slider come from `sun.js` and the flat's real openings. Never paint a patch of sun where the sum says there is none.
 - **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three.
 - **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link. Tabbing to a control inside a scene brings the page to the point where it is on stage (`Beat` does this). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap`. Groups that swap a view are real tabs or radio buttons. Style state from `aria-selected` / `aria-pressed`.
-- **Phones are first-class.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`). three.js and the model load after the page. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
+- **Phones are first-class.** "Tall" means one thing everywhere: width over height under 0.92 (`stage.tall`, and `max-aspect-ratio: 92/100` in the CSS). A phone on its side gets the wide layout in small, not the phone layout. The end of `styles.css` holds the sizes down: short, narrow, sideways. Turning the phone keeps the visitor's place in the day.
+- **It goes easy on the machine.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`), and draws every other frame once nobody has touched the page for 20 seconds. three.js and the model load after the page. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
 - **Each page has its own title and link preview** (`scripts/spa-pages.mjs`). A new route goes in its list.
 - **Copy:** plain and specific, only facts we have, no em dashes. Numbers in plans add up: carpet area is worked out from the drawn rooms, balconies apart.
 
 ## Changing what the camera does
 
-A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently, and `fit` keeps the subject in the space a phone's card leaves free. Values glide between shots on a curve that never overshoots.
+A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently. On a tall screen the words take the foot of the page, so `fit: [selector, height, offset]` measures them and stands the subject in what is left above: its height over the screen's width, and how far its middle hangs below the point looked at. It holds for the rest of the scene, and `w` is then only the closest the camera may come. The haze behind the words is made exactly as tall as they are (`--words`). Values glide between shots on a curve that never overshoots.
 
 In the dev server `window.__stage` is the live director; `__stage.direct(() => [shot], __stage.key)` tries a shot at once.
 
@@ -81,7 +82,7 @@ Earlier looks are one step away: tags `before-revamp`, `before-revamp-2` and `be
 
 ## How to check a change
 
-1. Run the dev server and look at 1440×900 and 390×844, on the home page and on a project page.
+1. Run the dev server and look at 1440×900 and at phones as people see them, with the browser's bars taking their share: 390×664, 360×640, 844×390 on its side, and 283×757 (a narrow window). On the home page and on a project page. No building or flat may stand behind words.
 2. No errors in the console.
 3. Scroll right through, including a fast flick and a jump with End; one still frame doesn't show motion problems. Then again with less motion switched on.
 4. Tab through what you changed.

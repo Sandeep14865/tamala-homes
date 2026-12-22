@@ -9,7 +9,7 @@ import { Beat, Show, Mist } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps, wa } from './components.jsx';
 import { SunTool, Rooms } from './suntool.jsx';
 import { useStage } from './World.jsx';
-import { stage, direct } from './world/stage.js';
+import { stage, direct, slid } from './world/stage.js';
 import { project as script } from './scripts.js';
 import { PROJECTS, PLANS, MAP, STATUS, flatsFor } from './data.js';
 import { PAGES, ORDER } from './content.js';
@@ -35,7 +35,7 @@ function Availability({ page }) {
   useEffect(() => { stage.avail = { key: page.key, flat: f, index, bhk: filter }; }, [page.key, f, index, filter]);
   useEffect(() => { stage.spin = stage.spun = 0; }, [page.key]);
   // the chosen flat's own label, held to it as the tower turns
-  useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 ? 1 : 0; if (on < 0.7) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${Math.max(120, q[1]).toFixed(1)}px)`; }); }, [live]);
+  useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 ? 1 : 0; if (on < 0.7) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${(Math.max(stage.tall ? 104 : 120, q[1]) - slid('avail')).toFixed(1)}px)`; }); }, [live]);
   // when a flat is chosen from the lists the model turns to show its side of the tower
   const face = x => { const want = { A: -128, B: -34, C: 136, D: 30 }[x.unit]; let d = (want + 30 - stage.spin) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; stage.spin += d; };
   const show = x => { setId(x.id); face(x); };
@@ -87,8 +87,8 @@ function PlanFacts() {
     <div className="planfacts">
       <dl><div><dt>Carpet</dt><dd className="num">{sq(p.rooms.filter(r => !r.open))}</dd></div><div><dt>Balconies</dt><dd className="num">{sq(p.rooms.filter(r => r.open))}</dd></div><div><dt>Super built-up</dt><dd className="num">{p.area.toLocaleString('en-IN')}</dd></div></dl>
       <p className="planfacts__unit">All in square feet.</p>
-      {live && <button type="button" className="link" aria-pressed={plan} onClick={() => setPlan(v => !v)}>{plan ? 'Back to the model' : 'See it as a drawn plan'}</button>}
-      <details className="roomlist"><summary>Every room and its size</summary><ul onMouseLeave={() => setRoom(null)}>{rooms.map(r => <li key={r.id}><button type="button" className={room === r.id ? 'is-on' : undefined} aria-pressed={room === r.id} onMouseEnter={() => setRoom(r.id)} onFocus={() => setRoom(r.id)} onClick={() => setRoom(r.id)}><span>{r.name}</span><span className="num">{r.w} × {r.d} ft</span></button></li>)}</ul></details>
+      {live && <button type="button" className="link" aria-pressed={plan} onClick={() => setPlan(v => !v)}>{plan ? 'Back to the model' : 'See the drawn plan'}</button>}
+      <details className="roomlist"><summary>Every room's size</summary><ul onMouseLeave={() => setRoom(null)}>{rooms.map(r => <li key={r.id}><button type="button" className={room === r.id ? 'is-on' : undefined} aria-pressed={room === r.id} onMouseEnter={() => setRoom(r.id)} onFocus={() => setRoom(r.id)} onClick={() => setRoom(r.id)}><span>{r.name}</span><span className="num">{r.w} × {r.d} ft</span></button></li>)}</ul></details>
     </div>
   );
 }
@@ -179,7 +179,7 @@ export default function Project({ page }) {
             </Show>
           </Beat>
         )}
-        <Beat id="plan" name="plans" h={2.1} stop={0.3} className="beat--side beat--flat" label="plans-h"><Rooms /><div className="tool"><SunTool head="Watch the sun cross your flat" id="plans-h" extra={<PlanFacts />} /></div></Beat>
+        <Beat id="plan" name="plans" h={2.1} stop={0.3} className="beat--side beat--flat" label="plans-h"><Rooms beat="plan" /><div className="tool"><SunTool head="Watch the sun cross your flat" id="plans-h" extra={<PlanFacts />} /></div></Beat>
         <Gallery page={page} />
         <Location page={page} />
         <Beat id="avail" name="availability" h={2} stop={0.3} className="beat--side beat--avail" label="availability-h"><Availability page={page} /></Beat>
