@@ -77,11 +77,12 @@ export async function boot(canvas) {
     M.status.set(p.avail, stage.avail.flat, stage.avail.index, stage.avail.bhk);
     const F = M.flats[stage.study.bhk], room = p.study > 0.3 && F && stage.study.room && F.rooms.find(r => r.id === stage.study.room); M.mark.visible = !!room; if (room) { const b = F.box(room); M.mark.position.x = b.x; M.mark.position.z = b.z; M.mark.scale.set(b.w, b.d, 1); } if (F) F.swing.visible = planK > 0.6;
 
-    /* shadows: drawn again only when the sun, the view or the building has moved; every third frame for traffic */
+    /* shadows: drawn again only when the sun, the view or the building has moved; every third frame for traffic. With the
+       whole town in view a shadow has to move about a metre before anyone could see it, so they are drawn far less often */
     const study = p.study > 0.5; for (const c of E.casters.children) c.visible = study ? c === M.flatCast : c === M.flatCast ? M.flatCast.visible : c.userData.off !== true;
-    const R = study ? 11.5 : p.r; focus.copy(T); if (study) focus.y += 0.6;
+    const R = study ? 11.5 : p.r; focus.copy(T); if (study) focus.y += 0.6; if (R > 500) U.uFew.value.set(5, 8); else U.uFew.value.set(64, 64);
     if (open < 1) E.castShadow(focus, Math.max(60, pose.w * (stage.tall ? 0.95 : 0.62)));
-    else if (sunNow.distanceToSquared(old) > 1e-8 || focus.distanceToSquared(focusOld) > 1e-4 || tick % 3 === 0 || frame.b !== p.build || frame.o !== p.out) { E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; }
+    else if (sunNow.distanceTo(old) > (R > 500 ? 0.006 : 1e-4) || focus.distanceTo(focusOld) > (R > 500 ? 2 : 0.01) || R !== frame.r || tick % (R > 500 ? 30 : 3) === 0 || frame.b !== p.build || frame.o !== p.out) { frame.r = R; E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; }
     tick++;
     E.fin.veil.value = stage.calm ? veil : 0; E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
     E.fin.tilt.value = pose.tilt * (stage.tall ? 0.5 : 1); E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;

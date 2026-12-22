@@ -9,7 +9,8 @@ export const U = {
   uFog: { value: new Vector3(0.94, 0.95, 0.92) }, uGlow: { value: new Vector3(1, 0.97, 0.9) }, uTop: { value: new Vector3(0.7, 0.8, 0.8) },
   uHaze: { value: new Vector4(200, 900, 0, 1) },          // starts, thickness, ground mist, how much of it all
   uNight: { value: 0 }, uTime: { value: 0 }, uExpo: { value: 1 }, uWind: { value: 1 },
-  uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) },
+  uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) }, uFew: { value: new Vector2(64, 64) },   // uFew: the most samples a shadow may take (boot.js: fewer when the whole town is in view)
+ 
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
   uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },
   uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
@@ -58,7 +59,7 @@ void main() {
 
 export const COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uSky, uSide, uBounce, uFog, uGlow, uTop; uniform vec4 uHaze; uniform float uNight, uTime, uExpo;
-uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform vec4 uMap; uniform float uJit, uCloud;
+uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform ivec2 uFew; uniform vec4 uMap; uniform float uJit, uCloud;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
@@ -69,12 +70,14 @@ float shade(vec3 p, vec3 n) {
   vec3 s = (uShadowM * vec4(p + n * uShadowP.z, 1.)).xyz;
   vec2 e = abs(s.xy - .5); float edge = smoothstep(.5, .46, max(e.x, e.y));
   if (edge <= 0. || s.z >= 1.) return 1.;
+  int nb = min(BLOCK, uFew.x), nt = min(TAPS, uFew.y);
   float a = (ign(gl_FragCoord.xy) + uJit) * 6.2831853, z = 0., c = 0.;
-  for (int i = 0; i < BLOCK; i++) { float d = texture2D(uShadow, s.xy + vogel(i, BLOCK, a) * uShadowP.y).r; if (d < s.z - uShadowP.x) { z += d; c += 1.; } }
+  for (int i = 0; i < BLOCK; i++) { if (i >= nb) break; float d = texture2D(uShadow, s.xy + vogel(i, nb, a) * uShadowP.y).r; if (d < s.z - uShadowP.x) { z += d; c += 1.; } }
   if (c < .5) return 1.;
   float r = clamp((s.z - z / c) * uShadowQ.x, uShadowQ.y, uShadowQ.z), l = 0.;
-  for (int i = 0; i < TAPS; i++) l += step(s.z - uShadowP.x, texture2D(uShadow, s.xy + vogel(i, TAPS, a + 1.7) * r).r);
-  return mix(1., l / float(TAPS), edge * uShadowP.w);
+  if (c > float(nb) - .5 && r <= uShadowP.y) return 1. - edge * uShadowP.w;   // blocked all round: plain shade
+  for (int i = 0; i < TAPS; i++) { if (i >= nt) break; l += step(s.z - uShadowP.x, texture2D(uShadow, s.xy + vogel(i, nt, a + 1.7) * r).r); }
+  return mix(1., l / float(nt), edge * uShadowP.w);
 }
 // how much sky a point sees, read off a blurred map of how tall everything around it is
 float open(vec3 p, vec3 n) {
@@ -157,7 +160,12 @@ void main() {
     alb = mix(alb, alb * 1.7, caust * .5);
   }
 
-  float o = open(vP, n) * ao, sh = shade(vP, n), nl = max(dot(n, uSun), 0.);
+  float o = open(vP, n) * ao, nl = max(dot(n, uSun), 0.);
+  #ifdef LEAF
+    float sh = shade(vP, n);
+  #else
+    float sh = nl > 0. ? shade(vP, n) : 0.;   // what faces away from the sun is in its own shade
+  #endif
   // shadows of small clouds crossing the town
   if (uCloud > .01) sh *= 1. - uCloud * smoothstep(.52, .74, vnoise(vP.xz * .0052 + vec2(uTime * .012, uTime * .006)) * .7 + vnoise(vP.xz * .015 + vec2(uTime * .02, 3.)) * .3);
   #ifdef LEAF

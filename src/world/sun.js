@@ -45,6 +45,7 @@ const ROWS = [
   { at: ['s', -2.4], fog: '#f2e9d4', top: '#b5d1d0', glow: '#fff0c2', sun: light('#ffdca4', 4.5), sky: light('#abcbe2', 0.82), side: light('#e9dcc6', 0.34), bounce: light('#f6dcae', 0.32), night: 0, mist: 0.12, ink: 0 },
   { at: ['s', -0.9], fog: '#f2cd9c', top: '#8db0b2', glow: '#ffd982', sun: light('#ffb65e', 4.1), sky: light('#a2c0d6', 0.76), side: light('#f4c290', 0.4), bounce: light('#f5bf7a', 0.3), night: 0.05, mist: 0.25, ink: 0 },
   { at: ['s', -0.1], fog: '#df8b62', top: '#466a7c', glow: '#ffb35c', sun: light('#ff7d38', 3.0), sky: light('#8aa0cc', 0.62), side: light('#e58a63', 0.4), bounce: light('#e89a5f', 0.18), night: 0.45, mist: 0.4, ink: 1 },
+  { at: ['s', 0.13], fog: '#a4707b', top: '#2d4c5e', glow: '#f2925c', sun: light('#d2aecb', 0.6), sky: light('#8197c6', 0.54), side: light('#bd7a80', 0.34), bounce: light('#e69a5c', 0.12), night: 0.72, mist: 0.4, ink: 1 },
   { at: ['s', 0.45], fog: '#574459', top: '#122c38', glow: '#d06b4d', sun: light('#b9a6d8', 0.44), sky: light('#7089b8', 0.42), side: light('#9a6470', 0.28), bounce: light('#e0a526', 0.08), night: 0.92, mist: 0.4, ink: 1 },
   { at: ['s', 1.3], fog: '#0f2a25', top: '#051512', glow: '#1f5145', sun: light('#a9cfe6', 0.5), sky: light('#5a93a4', 0.19), side: light('#28524e', 0.13), bounce: light('#e0a526', 0.05), night: 1, mist: 0.25, ink: 1 },
   { at: ['s', 6], fog: '#0d221c', top: '#040e0b', glow: '#17382f', sun: light('#a9cfe6', 0.44), sky: light('#5a93a4', 0.17), side: light('#264e4a', 0.12), bounce: light('#e0a526', 0.04), night: 1, mist: 0.25, ink: 1 },
