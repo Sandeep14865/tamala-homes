@@ -13,7 +13,7 @@ export const stage = {
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
   out: { hour: 7, night: 0 }, engine: null, opened: false,
 };
-if (import.meta.env.DEV) window.__stage = stage;   // for the scripts that photograph and test the page
+if (import.meta.env.DEV) window.__stage = Object.assign(stage, { direct });   // for the scripts that photograph and test the page
 const num = v => { if (typeof v !== 'string') return v; const k = v[0], d = stage.day; return (k === 'r' ? d.rise : k === 'n' ? d.noon : d.set) + (parseFloat(v.slice(1)) || 0); };
 
 /* ---------- curves ---------- */
