@@ -90,7 +90,7 @@ export function nameShapes(stretch = 1) {
   });
   return out;
 }
-function name(m, shapes, rnd, trees, near) {
+function name(m, shapes, rnd, trees, near, beads) {
   const H = NAME.h, p = 1.1, t = 0.5, white = '#fbfaf4';
   shapes.forEach((s, i) => {
     const seed = (i * 0.137) % 1, oi = inset(s.outer, t), hi = s.holes.map(h => inset(h, -t));
@@ -103,7 +103,7 @@ function name(m, shapes, rnd, trees, near) {
     for (const r of [oi, ...hi]) for (let k = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; const inn = inRing(mx + nx * 0.2, mz + nz * 0.2, oi) && !hi.some(h => inRing(mx + nx * 0.2, mz + nz * 0.2, h)); const [c, d] = inn ? [a, b] : [b, a]; m.quad([c[0], H, c[1]], [d[0], H, d[1]], [d[0], H + p, d[1]], [c[0], H + p, c[1]]); }
     m.prism(oi, hi, H, H, { walls: false });
     // strings of small lamps along every edge, the way a house is lit for a festival; by day they are only beads on the wall
-    for (const r of [s.outer, ...s.holes]) for (let k = 0, left = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += near ? 2.3 : 3.4) { const x = a[0] + (b[0] - a[0]) * left / l, z = a[1] + (b[1] - a[1]) * left / l; m.ink('#ffc45e', K.LAMP, 0.9).box(x - 0.36, H + p, z - 0.36, x + 0.36, H + p + 0.6, z + 0.36); } left -= l; }
+    for (const r of [s.outer, ...s.holes]) for (let k = 0, left = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += near ? 2.3 : 3.4) { const x = a[0] + (b[0] - a[0]) * left / l, z = a[1] + (b[1] - a[1]) * left / l; beads.ink('#ffc45e', K.LAMP, 0.9).box(x - 0.36, H + p, z - 0.36, x + 0.36, H + p + 0.6, z + 0.36); } left -= l; }
     // life on the terraces: a few trees in tubs, tanks, a stair cabin
     const xs = s.outer.map(q => q[0]), zs = s.outer.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     let put = 0;
@@ -169,8 +169,8 @@ export async function buildCity({ dense = 1, stretch = 1, breathe = async () => 
   g.ink('#6b9468', K.GRASS).quad([lx - 248, 0.16, lz + gz], [lx + 248, 0.16, lz + gz], [lx + 248, 0.16, lz - gz], [lx - 248, 0.16, lz - gz]);
   g.ink('#ded7c6').quad([lx - 248, 0.19, lz + 9], [lx + 248, 0.19, lz + 9], [lx + 248, 0.19, lz - 9], [lx - 248, 0.19, lz - 9]);
   g.at(AT.plaza[0], AT.plaza[1]).ink('#e7e1d2').cyl(0, 0, 0, 25, 0.3, { seg: 64 }).ink('#5a4f42', K.MUGGU).cyl(0, 0.3, 0, 21.5, 0.08, { seg: 64 }).at(0, 0);
-  const shapes = nameShapes(stretch), nm = new Mesher(30000);
-  name(nm, shapes, rnd, trees, dense > 0.6);
+  const shapes = nameShapes(stretch), nm = new Mesher(30000), strings = new Mesher(30000);
+  name(nm, shapes, rnd, trees, dense > 0.6, strings);
   for (let k = 0; k < 2600 * dense; k++) {
     const x = lx + (rnd() - 0.5) * 488, z = lz + (rnd() - 0.5) * 2 * (gz - 4);
     if (Math.abs(z - lz) < 13 || Math.hypot(x - AT.plaza[0], z - AT.plaza[1]) < 30 || Math.abs(x - 16) < 12) continue;
@@ -196,5 +196,5 @@ export async function buildCity({ dense = 1, stretch = 1, breathe = async () => 
   for (let k = 0; k < 9; k++) { const w = 7.4 - k * 0.62, d = 5 - k * 0.42, y = 4 + k * 1.75; te.ink(k % 2 ? '#e9d7a8' : '#f1e8d2').box(-w, k ? y : 0, 12 - d, w, y + 1.3, 12 + d).ink('#d9b45a').box(-w + 0.3, y + 1.3, 12 - d + 0.3, w - 0.3, y + 1.75, 12 + d - 0.3); }
   te.ink('#e0a526'); for (let k = -2; k <= 2; k++) te.cyl(k * 0.9, 21.3, 12, 0.3, 1.3, { seg: 6, r1: 0.05 });
 
-  return { ground, chunks: [...chunks.values()], name: nm, trees, palms, lamps, paths, shapes };
+  return { ground, chunks: [...chunks.values()], name: nm, strings, trees, palms, lamps, paths, shapes };
 }

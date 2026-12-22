@@ -8,7 +8,7 @@ const now = new Date();
 const subs = new Set(), frames = new Set();
 export const stage = {
   now, day: dayOf(now), state: 'idle', progress: 0, view: null, calm: false, tall: false,
-  study: { hour: null, date: null, bhk: 3 }, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
+  study: { hour: null, date: null, bhk: 3, plan: false, room: null }, avail: { key: null, flat: null, index: -1, bhk: 0 }, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
   on(f) { subs.add(f); return () => subs.delete(f); }, onFrame(f) { frames.add(f); return () => frames.delete(f); },
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
   out: { hour: 7, night: 0 }, engine: null, opened: false,
@@ -31,9 +31,9 @@ function curve(x, v) {
 
 /* ---------- the script ---------- */
 // what every value is until a shot says otherwise
-const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, hand: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, still: 0 };
+const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, hand: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0 };
 const KEYS = Object.keys(REST);
-let script = null, curves = null, marks = [];
+let script = null, curves = null, marks = [], walls = [];
 export function direct(make, key) { script = make; stage.key = key; curves = null; measure(); }
 export function measure() {
   if (!script) return;
@@ -46,13 +46,15 @@ export function measure() {
     if (stage.tall && s.p) for (const k of KEYS) if (s.p[k] !== undefined) last[k] = s.p[k];
     x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...last, w: Math.log(last.w), hour: num(last.hour), r: last.r || last.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]);
   }
+  // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
+  walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
   if (!x.length) return;
   curves = Object.fromEntries(KEYS.map(k => [k, curve(x, rows.map(r => r[k]))])); stage.holds = x;
 }
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
 /* ---------- one loop for everything that follows the scroll ---------- */
-let raf = 0, last = 0, Y = null, dark = null, painted = -9, lastFog = '';
+let raf = 0, last = 0, Y = null, dark = null, painted = -9, lastFog = '', atTop = null;
 const root = document.documentElement;
 function paint(hour, night, L) {
   // the page wears the colours of the hour; written only when they have really moved, a style change is never free
@@ -67,10 +69,13 @@ function loop(t) {
   raf = requestAnimationFrame(loop);
   const dt = Math.min(0.05, (t - (last || t)) / 1000 || 0.016); last = t;
   const y = scrollY; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
+  // on the first screen the page's own button is right there, so the one in the bar steps aside
+  const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
   if (!curves) return;
   const p = sample(Y); stage.view = p;
   let hour = p.hour; if (p.study > 0.02 && stage.study.hour !== null) hour += (stage.study.hour - hour) * Math.min(1, p.study * 1.4);
-  if (stage.engine) hour = stage.engine.frame(p, hour, dt, t / 1000);
+  const hidden = walls.some(w => w[0] <= y - 2 && w[1] >= y + innerHeight + 2);
+  if (stage.engine && (!hidden || !stage.opened)) hour = stage.engine.frame(p, hour, dt, t / 1000);
   const L = lightAt(stage.now, hour, stage.day); stage.out.hour = hour; stage.out.night = L.night;
   paint(hour, L.night, L); frames.forEach(f => f(stage.out, p));
 }

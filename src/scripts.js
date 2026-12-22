@@ -15,9 +15,9 @@ export const home = tall => {
     { beat: 'dive', t: 0.98, x: 6, y: 17, z: 64, yaw: -16, pitch: 10, w: 128, sy: 0.14, hour: 'r3.15', birds: 0, p: { w: 84 } },
     { beat: 'p0', t: 0.12, x: 62, y: 15, z: 34, yaw: -37, pitch: 13, w: 112, sx: 0.17, sy: 0.01, hour: 'r3.4', r: 90, thick: 620, near: 1, p: { w: 62, sx: 0, sy: -0.17, pitch: 15 } },
     { beat: 'p0', t: 0.88, yaw: -17, pitch: 16, w: 118, hour: 'r4', p: { w: 66 } },
-    { beat: 'p1', t: 0.14, x: 66, y: 21, z: -334, yaw: -42, pitch: 11, w: 168, sx: 0.17, hour: 'r4.5', r: 120, p: { w: 104, sx: 0, sy: -0.15, pitch: 14 } },
+    { beat: 'p1', t: 0.14, rest: 1, x: 66, y: 21, z: -334, yaw: -42, pitch: 11, w: 168, sx: 0.17, hour: 'r4.5', r: 120, p: { w: 104, sx: 0, sy: -0.15, pitch: 14 } },
     { beat: 'p1', t: 0.88, yaw: -18, pitch: 15, w: 176, hour: 'n-1', p: { w: 108 } },
-    { beat: 'p2', t: 0.14, x: -16, y: 20, z: -706, yaw: -27, pitch: 12, w: 214, sx: 0.2, hour: 'n-0.5', build: 0, lines: 1, rise: 0, r: 150, p: { w: 138, sx: 0, sy: -0.15, pitch: 16 } },
+    { beat: 'p2', t: 0.14, rest: 0, x: -16, y: 20, z: -706, yaw: -27, pitch: 12, w: 214, sx: 0.2, hour: 'n-0.5', build: 0, lines: 1, rise: 0, r: 150, p: { w: 138, sx: 0, sy: -0.15, pitch: 16 } },
     { beat: 'p2', t: 0.9, yaw: -11, pitch: 14, w: 208, hour: 'n0.1', p: { w: 134 } },
     { beat: 'build', t: 0.05, build: 0.015, hour: 'n0.3' },
     { beat: 'build', t: 0.28, yaw: -3, build: 0.1, rise: 5, hour: 'n0.8' },
@@ -46,3 +46,30 @@ export const home = tall => {
     { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62, sy: 0.1 } },
   ];
 };
+
+// a project's own page: its towers at an hour that suits them, then the same towers after dark with the free flats lit,
+// the flat with its sun, and the name at night
+const HERO = {
+  arundelpet: { a: { x: 62, y: 15, z: 34, yaw: -40, pitch: 9, w: 108, hour: 'r1.5', r: 90 }, b: { yaw: -26, pitch: 13, w: 98, hour: 'r2.2' }, night: { x: 62, y: 15, z: 34, w: 92, r: 80 } },
+  'amaravati-road': { a: { x: 66, y: 23, z: -334, yaw: -44, pitch: 8, w: 168, hour: 'n-1.6', r: 120, rest: 1 }, b: { yaw: -28, pitch: 12, w: 154, hour: 'n-0.6' }, night: { x: 66, y: 22, z: -334, w: 138, r: 110 } },
+  gorantla: { a: { x: -16, y: 22, z: -712, yaw: -30, pitch: 8, w: 206, hour: 's-2', r: 150, build: 0, lines: 1 }, b: { yaw: -12, pitch: 11, w: 190, hour: 's-0.9', build: 1, lines: 0, rise: 50 }, night: { x: -14, y: 25, z: -716, w: 226, r: 160 } },
+};
+export const project = key => tall => {
+  const H = HERO[key], L = AT.letters[1], q = v => v * 0.62;
+  return [
+    { beat: 'phero', t: 0, ...H.a, sx: 0.17, sy: 0.02, tilt: 0.7, thick: 620, near: 1, kites: key === 'gorantla' ? 1 : 0, p: { w: q(H.a.w), sx: 0, sy: -0.19, pitch: H.a.pitch + 3 } },
+    { beat: 'phero', t: 1, ...H.b, p: { w: q(H.b.w), pitch: H.b.pitch + 3 } },
+    { beat: 'site', t: 0, x: 66, y: 21, z: -334, yaw: -20, pitch: 13, w: 150, sx: 0.18, sy: 0, r: 110, tilt: 0.6, hour: 'n0.8', p: { w: 98, sx: 0, sy: -0.22, yaw: -20, pitch: 15 } },
+    { beat: 'site', t: 1, yaw: -4, hour: 'n1.6' },
+    { beat: 'plan', t: 0, rest: 0, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, fov: 32, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, build: 1, lines: 0, kites: 0, hour: 's-2.2', p: { w: 15.6, sx: 0, sy: -0.27, pitch: 68, yaw: 0 } },
+    { beat: 'plan', t: 1, hour: 's-2' },
+    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, build: 1, lines: 0, study: 0, out: 0, hour: 's0.7', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: q(H.night.w) * 1.08, sx: 0, sy: -0.24, pitch: 9, yaw: -34 } },
+    { beat: 'avail', t: 1, yaw: -26, hour: 's1', p: { yaw: -26 } },
+    { beat: 'visit', t: 0, rest: 0, x: -16, y: 24, z: -716, yaw: 24, pitch: 7, w: 112, fov: 32, sx: 0.2, sy: 0, study: 0, out: 0, avail: 0, orbit: 0, build: 1, r: 110, tilt: 0.6, hour: 's1.5', p: { w: 74, sx: 0, sy: -0.17, pitch: 9, yaw: 24 } },
+    { beat: 'visit', t: 1, yaw: 13, w: 104, hour: 's2' },
+    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44, yaw: -8 } },
+    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62, sy: 0.1, yaw: 0 } },
+  ];
+};
+// the plain pages stand in front of the sleeping town
+export const quiet = () => [{ beat: 'doc', t: 0, x: 30, y: 0, z: -40, yaw: 12, pitch: 30, w: 620, hour: 's-1', tilt: 0.8, thick: 500, near: 0.6, r: 420 }, { beat: 'foot', from: 'enter', t: 0.6, x: 4, z: AT.letters[1] + 6, yaw: -8, pitch: 48, w: 660, sy: 0.12, hour: 's3', near: 0.95, thick: 700, r: 330, tilt: 0.45, p: { w: 500, pitch: 58, fov: 44 } }, { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62 } }];

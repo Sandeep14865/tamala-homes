@@ -51,7 +51,7 @@ export function Loader({ onDone }) {
   useEffect(() => {
     if (ended.current || !ready || (draw < 1 && !calm)) return;
     ended.current = true;
-    const go = setTimeout(() => { if (stage.engine) (calm || scrollY > 200 ? stage.engine.skip() : stage.engine.open()); onDone(); }, calm ? 0 : 420);
+    const go = setTimeout(() => { if (stage.engine) (calm || scrollY > 200 ? stage.engine.skip() : stage.engine.open()); onDone(); }, calm ? 0 : 640);
     return () => clearTimeout(go);
   }, [ready, draw, calm, onDone]);
   useEffect(() => { const late = setTimeout(() => { if (!ended.current) { ended.current = true; stage.engine && stage.engine.skip(); onDone(); } }, 9000); return () => clearTimeout(late); }, [onDone]);

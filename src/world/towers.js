@@ -11,7 +11,7 @@ const WALL = '#f6f2e9', TRIM = '#fffdf7', GREEN = '#2f6b52', SOFFIT = '#e0a526',
 const FLAT = [['wall', 0.7], ['win', 1.7], ['wall', 0.9], ['door', 2.7], ['wall', 0.6], ['win', 1.5], ['wall', 0.6]];
 const SIDE = [['wall', 0.7], ['win', 1.5], ['wall', 0.9], ['door', 2.7], ['wall', 0.8], ['win', 1.6], ['wall', 0.5]];
 
-export function tower(m, { x = 0, z = 0, floors = 8, when = () => 0, seed = 1, plants = null, open = null }) {
+export function tower(m, { x = 0, z = 0, floors = 8, when = () => 0, seed = 1, plants = null, open = null, panes = null }) {
   const rnd = rng(seed * 97 + floors), hx = TW / 2, hz = TD / 2, H = topOf(floors);
   const part = (name, f, from = 0) => { const t = when(name, f); if (t === null) return false; m.step(t, from); return true; };
   const here = (dx = 0, dz = 0, yaw = 0, y = 0) => m.at(x + dx, z + dz, yaw, y);
@@ -39,6 +39,8 @@ export function tower(m, { x = 0, z = 0, floors = 8, when = () => 0, seed = 1, p
           here(sx, sz, yaw, y);
           if (type === 'wall') { if (part('wall', f)) m.ink(WALL).quad([a, 0, 0], [b, 0, 0], [b, FH - 0.26, 0], [a, FH - 0.26, 0]); return; }
           const s0 = type === 'door' ? 0.08 : 0.95, s1 = 2.42, d = 0.3, q = flatSeed(n);
+          // whose window this is, kept for the availability view: A and B look west, C and D east; A and C are the north pair
+          if (panes) { const c = Math.cos(yaw), t = Math.sin(yaw), P = (u, v) => [x + sx + u * c + (-d + 0.07) * t, y + v, z + sz - u * t + (-d + 0.07) * c]; panes.push({ floor: f + 1, unit: { W: s < 0 ? 'A' : 'B', E: s < 0 ? 'D' : 'C', S: s < 0 ? 'B' : 'D', N: s < 0 ? 'C' : 'A' }[name], q: [P(a, s0), P(b, s0), P(b, s1), P(a, s1)] }); }
           if (part('wall', f)) {
             m.ink(WALL).quad([a, 0, 0], [b, 0, 0], [b, s0, 0], [a, s0, 0]).quad([a, s1, 0], [b, s1, 0], [b, FH - 0.26, 0], [a, FH - 0.26, 0]);
             m.ink('#e4ddce').quad([a, s0, 0], [a, s0, -d], [a, s1, -d], [a, s1, 0]).quad([b, s0, -d], [b, s0, 0], [b, s1, 0], [b, s1, -d]).quad([a, s0, 0], [b, s0, 0], [b, s0, -d], [a, s0, -d]);
@@ -96,12 +98,12 @@ export function crane(mast, arm, h) {
 }
 
 // the outline of a tower that isn't there yet, as pairs of points for thin drawn lines
-export function outline({ x, z, floors }, out) {
+export function outline({ x, z, floors, from = 0 }, out) {
   const X = TW / 2 + 0.3, Z = TD / 2 + 0.3, H = topOf(floors), seg = (a, b) => out.push(...a, ...b);
   const ring = (y, r = 1) => { const c = [[-X * r, -Z * r], [X * r, -Z * r], [X * r, Z * r], [-X * r, Z * r]].map(p => [x + p[0], y, z + p[1]]); for (let i = 0; i < 4; i++) seg(c[i], c[(i + 1) % 4]); return c; };
-  const a = ring(0.4), b = ring(H + 1.1); for (let i = 0; i < 4; i++) seg(a[i], b[i]);
-  for (let f = 0; f <= floors; f++) ring(STILT + f * FH);
-  for (const s of [-2.6, 2.6]) for (const e of [-1, 1]) seg([x + s, STILT, z + e * Z], [x + s, H, z + e * Z]);
-  for (const s of [-5.6, -2.9, 2.9, 5.6]) for (const e of [-1, 1]) for (let f = 0; f < floors; f++) { const y = STILT + f * FH; seg([x + e * X, y, z + s], [x + e * (X + 1.6), y, z + s]); }
+  const low = from ? STILT + from * FH : 0.4, a = ring(low), b = ring(H + 1.1); for (let i = 0; i < 4; i++) seg(a[i], b[i]);
+  for (let f = from; f <= floors; f++) ring(STILT + f * FH);
+  for (const s of [-2.6, 2.6]) for (const e of [-1, 1]) seg([x + s, from ? low : STILT, z + e * Z], [x + s, H, z + e * Z]);
+  for (const s of [-5.6, -2.9, 2.9, 5.6]) for (const e of [-1, 1]) for (let f = from; f < floors; f++) { const y = STILT + f * FH; seg([x + e * X, y, z + s], [x + e * (X + 1.6), y, z + s]); }
   return out;
 }

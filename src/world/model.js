@@ -1,6 +1,6 @@
 // Puts the whole model together and hands back the few things that move: the build, the crane, the flat that slides out,
 // the traffic, the train, birds and kites.
-import { Mesh, Group, InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, CanvasTexture, LineSegments, BufferGeometry, BufferAttribute, ShaderMaterial, DoubleSide } from 'three';
+import { Mesh, Group, InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, CanvasTexture, LineSegments, BufferGeometry, BufferAttribute, ShaderMaterial, DoubleSide, NoBlending, BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { K, Mesher, rng } from './mesher.js';
 import { U, plaster, pane, drawn, depthOf, heightOf } from './materials.js';
 import { buildCity, AT, roadGap } from './city.js';
@@ -16,17 +16,18 @@ export const FLAT_FLOOR = 7;                                    // the floor who
 const FLOOR_Y = STILT + FLAT_FLOOR * FH;
 
 export async function buildModel(E, { dense = 1, stretch = 1, breathe = async () => {} } = {}) {
+  const panes = { arundelpet: [[]], 'amaravati-road': [[], []], gorantla: [[], [], []] };
   const wall = plaster(), dW = depthOf(wall), hW = heightOf(wall), leaf = plaster({ leaf: true, sway: true, tint: true }), dL = depthOf(leaf), hL = heightOf(leaf), clear = pane();
   const city = await buildCity({ dense, stretch, breathe });
   await breathe();
   const add = (m, o) => { if (m.n) return E.add(new Mesh(m.geometry(), wall), { depth: dW, height: hW, ...o }); };
   E.add(new Mesh(city.ground.geometry(), wall));
-  city.chunks.forEach(m => add(m)); const nameMesh = add(city.name);
+  city.chunks.forEach(m => add(m)); const nameMesh = add(city.name); add(city.strings, { depth: null, height: null });
   await breathe();
 
   /* ---- Arundelpet: finished and lived in ---- */
   const a = new Mesher(30000), [ax, az] = AT.arundelpet;
-  plot(a, ax, az, 34, 34); tower(a, { x: ax + 4, z: az, floors: 8, seed: 3, plants: city.trees });
+  plot(a, ax, az, 34, 34); tower(a, { x: ax + 4, z: az, floors: 8, seed: 3, plants: city.trees, panes: panes.arundelpet[0] });
   const rnd = rng(5); for (let i = 0; i < 9; i++) person(a, ax - 14 - rnd() * 16, az + (rnd() - 0.5) * 8, rnd() * 6, 0.3, { cloth: ['#e0a526', '#2f6b52', '#f1ece0', '#b85a48'][i % 4] });
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) city.palms.push([ax - 29 + i * 6, 0.2, az + s * 7.5, 0.85, rnd()]);
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; city.trees.push([ax - 26 + rnd() * 54, 0.2, az + s * (20 + rnd() * 9), 0.6 + rnd() * 0.5, rnd()]); }
@@ -37,13 +38,16 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   b.at(bx, bz).ink('#c9b592', K.GROUND).box(-62, 0, -46, 62, 0.18, 46);
   for (let i = 0; i < 31; i++) for (const s of [-1, 1]) b.ink(i % 3 ? '#2f6b52' : '#e0a526').box(-62 + i * 4, 0, s * 46 - 0.06, -62 + i * 4 + 3.86, 2.3, s * 46 + 0.06);
   for (let i = 0; i < 23; i++) for (const s of [-1, 1]) if (!(s < 0 && i > 8 && i < 14)) b.ink(i % 3 ? '#2f6b52' : '#e0a526').box(s * 62 - 0.06, 0, -46 + i * 4, s * 62 + 0.06, 2.3, -46 + i * 4 + 3.86);
-  tower(b, { x: bx - 23, z: bz - 4, floors: 12, when: sofar(9, 5), seed: 5 }); tower(b, { x: bx + 25, z: bz - 4, floors: 12, when: sofar(7, 3), seed: 8 });
+  tower(b, { x: bx - 23, z: bz - 4, floors: 12, when: sofar(9, 5), seed: 5, panes: panes['amaravati-road'][0] }); tower(b, { x: bx + 25, z: bz - 4, floors: 12, when: sofar(7, 3), seed: 8, panes: panes['amaravati-road'][1] });
   for (const [ox, S] of [[-23, 9], [25, 7]]) { b.at(bx + ox, bz - 4, 0, topOf(S)).ink('#b98a5a'); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) b.box(-12.4 + i * 6.1 + (q % 2) * 0.3, 0, -10.4 + k * 6.8 + (q > 1) * 0.3, -12.34 + i * 6.1 + (q % 2) * 0.3, 1.25, -10.34 + k * 6.8 + (q > 1) * 0.3); }
   // scaffolding up the front of the first tower
   b.at(bx - 23, bz - 4).ink('#caa06a'); for (let i = 0; i <= 9; i++) for (const d of [12.4, 13.8]) b.box(-13 + i * 2.9, 0, d - 0.05, -12.9 + i * 2.9, STILT + 9 * FH, d + 0.05, { top: false }); for (let f = 0; f <= 9; f++) b.box(-13.2, STILT + f * FH - 0.9, 12.3, 13.3, STILT + f * FH - 0.8, 13.9, { under: true });
   b.at(bx + 40, bz + 32).ink('#7ea6b4').box(-7, 0, -3, 7, 3, 3).ink('#f3efe5').box(-7.3, 3, -3.3, 7.3, 3.2, 3.3); for (let i = 0; i < 9; i++) { b.at(bx - 46 + i * 5, bz + 34 + (i % 3) * 3, i, 0.18).ink(['#b06a52', '#cfc8b8', '#a79f8e'][i % 3]).box(-1.6, 0, -1, 1.6, 0.6 + (i % 4) * 0.3, 1); }
   for (let i = 0; i < 12; i++) { person(b, bx - 50 + rnd() * 96, bz + 22 + rnd() * 18, rnd() * 6, 0.18, { cloth: i % 2 ? '#e0a526' : '#d9793a' }); b.ink('#fffdf7').ball(0, 1.7, 0, 0.17, { seg: 7, rings: 5 }); }
   const arm = new Mesher(6000); b.at(bx + 1, bz - 22); crane(b, arm, 60); add(b);
+  // the floors still to come, drawn as thin lines over the ones that stand
+  const more = []; outline({ x: bx - 23, z: bz - 4, floors: 12, from: 9 }, more); outline({ x: bx + 25, z: bz - 4, floors: 12, from: 7 }, more);
+  const mgeo = new BufferGeometry(); mgeo.setAttribute('position', new BufferAttribute(new Float32Array(more), 3)); const inkB = { uShow: { value: 0 }, uRise: { value: 0 }, uInk: { value: new Vector3(0.06, 0.14, 0.11) } }, toCome = new LineSegments(mgeo, drawn(inkB)); toCome.frustumCulled = false; toCome.renderOrder = 3; E.scene.add(toCome);
   const jib = new Mesh(arm.geometry(), wall); jib.position.set(bx + 1, 61, bz - 22); E.add(jib, { depth: dW });
   await breathe();
 
@@ -53,7 +57,7 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   plot(g, cx, cz, 88, 80);
   const flatHere = (f, side, s) => f === FLAT_FLOOR && (side === 'C' || (side === 'W' && s > 0) || (side === 'S' && s < 0));
   const plan = i => (p, f) => { const o = i * 0.045, k = f / GF; return { raft: 0.02 + o, columns: 0.05 + o + 0.38 * k, slab: 0.075 + o + 0.38 * k, wall: 0.42 + o + 0.25 * k, glass: 0.48 + o + 0.25 * k, trim: 0.62 + o + 0.18 * k, roof: 0.6 + o, green: 0.82 + o + 0.05 * k }[p]; };
-  GOR.forEach(([x, z], i) => { tower(g, { x, z, floors: GF, when: plan(i), seed: 11 + i, open: i ? null : flatHere, plants: city.trees }); outline({ x, z, floors: GF }, lines); });
+  GOR.forEach(([x, z], i) => { tower(g, { x, z, floors: GF, when: plan(i), seed: 11 + i, open: i ? null : flatHere, plants: city.trees, panes: panes.gorantla[i] }); outline({ x, z, floors: GF }, lines); });
   await breathe();
   garden(g, { x: POOL[0], z: POOL[1], when: p => ({ deck: 0.78, water: 0.82, things: 0.86, people: 0.93 }[p]), trees: city.trees, palms: city.palms });
   g.step(0.76, -1).at(0, 0).ink('#e2dccd'); for (const [x0, z0, x1, z1] of [[-116, -680, 52, -675.5], [-92, -752, -88, -600], [44, -752, 48, -600], [-92, -622, 48, -618], [-22, -676, -18, -662], [-68, -700, -64, -676], [-18, -708, -14, -676], [32, -696, 36, -676]]) g.box(x0, 0.28, z0, x1, 0.36, z1);
@@ -74,7 +78,8 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
     if (flats[bhk]) return flats[bhk];
     const f = buildFlat(PLANS[bhk], { px: dense < 0.7 ? 22 : 32, seed: bhk * 7 + 3, anisotropy: 8 }), group = new Group();
     const fm = plaster({ city: false, indoor: true, map: f.floorTex }), sm = plaster({ city: false, indoor: true }), solid = new Mesh(f.solid, sm), glass = new Mesh(f.glass, clear); glass.renderOrder = 4;
-    group.add(new Mesh(f.floor, fm), solid, glass); drawer.add(group);
+    const swing = new Mesh(new PlaneGeometry(f.size.w, f.size.d), new MeshBasicMaterial({ map: f.swings, transparent: true, depthWrite: false })); swing.rotation.x = -Math.PI / 2; swing.position.y = 0.03; swing.scale.y = -1; swing.material.side = DoubleSide; swing.visible = false; swing.renderOrder = 3;
+    group.add(new Mesh(f.floor, fm), solid, glass, swing); drawer.add(group); f.swing = swing;
     // the full-height twin and the furniture throw the shadows, never seen themselves
     const t = new Mesh(f.cast, dW), u = new Mesh(f.solid, dW); for (const [m, src] of [[t, group], [u, solid]]) { m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.matrixWorld = src.matrixWorld; m.frustumCulled = false; flatCast.add(m); }
     return (flats[bhk] = { ...f, group, twins: [t, u] });
@@ -137,13 +142,37 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const ways = new Mesh(wg, new ShaderMaterial({ uniforms: { ...U, ...way }, side: DoubleSide, transparent: true, depthWrite: false, vertexShader: 'attribute vec4 q; varying vec4 vQ; void main() { vQ = q; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec4 vQ; uniform float uWay, uFromP, uPick, uGrow, uTime; void main() { float h = floor(vQ.z / 10. + .01), k = vQ.z - h * 10.; if (abs(h - uFromP) > .5 || uWay < .01) discard; float on = abs(k - uPick) < .5 ? 1. : (uPick < -.5 ? .62 : .2); float t = vQ.x / vQ.w; if (t > uGrow * 1.02) discard; float run = .55 + .45 * smoothstep(.25, 0., abs(fract(vQ.x / 46. - uTime * .55) - .5) - .12); float e = 1. - smoothstep(.55, 1., abs(vQ.y)); gl_FragColor = vec4(mix(vec3(1., .72, .24), vec3(1., .9, .66), run), e * on * run * uWay); }' }));
   ways.frustumCulled = false; ways.renderOrder = 6; E.scene.add(ways);
+  /* ---- availability: every window of a project in the colour of its flat's status; lit means it can still be bought ---- */
+  const TWR = { arundelpet: [[ax + 4, az, 8]], 'amaravati-road': [[bx - 23, bz - 4, 12], [bx + 25, bz - 4, 12]], gorantla: GOR.map(q => [...q, GF]) };
+  const st = { uSt: { value: 0 }, uSel: { value: -1 }, uBhk: { value: 0 } }; let stMesh = null, stKey = null;
+  const stMat = new ShaderMaterial({ uniforms: { ...U, ...st }, side: DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute vec4 f; varying vec4 vF; varying vec2 vQ; void main() { vF = f; vQ = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec4 vF; varying vec2 vQ; uniform float uSt, uSel, uBhk, uTime; void main() { float on = uBhk < 1. || abs(vF.z - uBhk) < .5 ? 1. : .0, me = abs(vF.x - uSel) < .5 ? 1. : 0.; float r = fract(vF.w * 7.31); vec3 c = vF.y < .5 ? mix(vec3(.98, .68, .25), vec3(.98, .8, .46), r) : vF.y < 1.5 ? vec3(.36, .17, .1) : vec3(.075, .13, .12); float gl = vF.y < .5 ? .5 : vF.y < 1.5 ? .05 : 0.; c *= .82 + .18 * smoothstep(0., .5, vQ.y); c = mix(vec3(.07, .12, .11), c, max(on, me)); gl *= max(on, me); c = mix(c, vec3(1., .93, .72), me * .7); gl = mix(gl, 1., me * .7); gl_FragColor = vec4(c, uSt) * vec4(1., 1., 1., 1.); if (uSt > .5) gl_FragColor.a = max(gl, .0); gl_FragColor.rgb = c; }' });
+  stMat.blending = NoBlending; stMat.transparent = false;
+  const bg0 = new BoxGeometry(1, 1, 1), cage = new Group(), cageFill = new Mesh(bg0, new MeshBasicMaterial({ color: 0xffc94f, transparent: true, opacity: 0.2, depthWrite: false })), cageLine = new LineSegments(new EdgesGeometry(bg0), new LineBasicMaterial({ color: 0xffe9b0 })); cage.add(cageFill, cageLine); cage.visible = false; cage.renderOrder = 7; E.scene.add(cage);
+  const cellOf = (key, tower, floor, unit) => { const [x, z] = TWR[key][tower], w = TW / 2 - 0.4, d = TD / 2 - 0.2; return { x: x + (unit < 'C' ? -1 : 1) * (w / 2 + 0.5), y: STILT + (floor - 0.5) * FH - 0.1, z: z + (unit === 'A' || unit === 'C' ? -1 : 1) * (d / 2 + 0.2), w: w + 0.5, h: FH, d: d + 0.6 }; };
+  const status = {
+    show(key, flats) {
+      if (stKey === key) return; if (stMesh) { E.scene.remove(stMesh); stMesh.geometry.dispose(); } stKey = key;
+      const code = { available: 0, booked: 1, sold: 2 }, at = new Map(flats.map((f, i) => [`${f.towerIndex}-${f.floor}-${f.unit}`, [f, i]])), pos = [], fa = [], uv = [], ix = [];
+      panes[key].forEach((list, t) => list.forEach((p, n) => { const [f, i] = at.get(`${t}-${p.floor}-${p.unit}`) || []; if (!f) return; const b = pos.length / 3; p.q.forEach((c, j) => { pos.push(...c); fa.push(i, code[f.status], f.bhk, n); uv.push(j === 1 || j === 2 ? 1 : 0, j > 1 ? 1 : 0); }); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }));
+      const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('f', new BufferAttribute(new Float32Array(fa), 4)); geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); geo.setIndex(ix);
+      stMesh = new Mesh(geo, stMat); stMesh.frustumCulled = false; stMesh.renderOrder = 1; E.scene.add(stMesh);
+    },
+    set(on, flat, i, bhk) { if (stMesh) stMesh.visible = on > 0.3; st.uSt.value = on; st.uSel.value = i; st.uBhk.value = bhk; cage.visible = on > 0.6 && !!flat; if (flat && stKey) { const c = cellOf(stKey, flat.towerIndex, flat.floor, flat.unit); cage.position.set(c.x, c.y, c.z); cage.scale.set(c.w, c.h, c.d); } },
+    cell: cellOf,
+    // which flat a line of sight meets: the towers are boxes, so this is a small sum rather than a search through the model
+    pick(o, d) { let best = null, near = 1e9; (TWR[stKey] || []).forEach(([x, z, floors], t) => { const lo = [x - TW / 2 - 1.6, STILT, z - TD / 2 - 1.6], hi = [x + TW / 2 + 1.6, topOf(floors), z + TD / 2 + 1.6]; let a = 0, b = 1e9; for (let i = 0; i < 3; i++) { let p = (lo[i] - o[i]) / d[i], q = (hi[i] - o[i]) / d[i]; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); } if (a > b || a > near) return; near = a; const px = o[0] + d[0] * (a + 0.4) - x, py = o[1] + d[1] * (a + 0.4), pz = o[2] + d[2] * (a + 0.4) - z; best = { tower: t, floor: Math.min(floors, Math.max(1, 1 + Math.floor((py - STILT) / FH))), unit: px < 0 ? (pz < 0 ? 'A' : 'B') : pz < 0 ? 'C' : 'D' }; }); return best; },
+  };
+  // a room of the flat, tinted when it is picked from the list; and the door swings for the plan view
+  const mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: 0xe9ab22, transparent: true, opacity: 0.42, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; mark.visible = false; mark.renderOrder = 3; drawer.add(mark);
+
   // the window that lights when a visit is booked
   const mg = new Mesher(20); mg.ink('#ffb648', K.LAMP).quad([-1.5, -1.25, 0], [1.5, -1.25, 0], [1.5, 1.25, 0], [-1.5, 1.25, 0]); const mine = new Mesh(mg.geometry(), wall); mine.position.set(GOR[1][0] - TW / 4 - 0.3, FLOOR_Y + 2 * FH + 1.3, GOR[1][1] + TD / 2 + 0.06); mine.visible = false; E.scene.add(mine);
   // small lights that stand on each place
   const PINS = { station: AT.station, hospital: AT.hospital, brodipet: AT.brodipet, ring: AT.ring, nh16: AT.nh16 };
 
   return {
-    city, nameMesh, drawer, flats, makeFlat, hatch, own, ink, way, PINS, HOMES3, mine, flock, fly, flatCast, site, birds, kites, draft,
+    city, nameMesh, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t), f = flats[3]; drawer.position.set(tx - TW / 2 + f.size.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - f.size.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
     tick(time, dt) {

@@ -23,7 +23,7 @@ export async function boot(canvas) {
   M.slide(0); E.survey({ x0: -760, z0: -1040, size: 1720 + (tall ? 130 : 0) });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); });
 
-  let open = 0, opening = false, from = null, blend = 1, ask = null, px = 0, py = 0, hx = 0, hy = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null;
+  let open = 0, opening = false, from = null, blend = 1, ask = null, px = 0, py = 0, hx = 0, hy = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0;
   const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -40,6 +40,9 @@ export async function boot(canvas) {
       pose.yaw -= Math.sin(e * Math.PI) * 21;
       pose.hour = mix(stage.day.rise - 0.62, pose.hour, clamp((open - 0.1) / 0.9) ** 1.25);
     }
+    if (p.orbit > 0.01) { stage.spun += (stage.spin - stage.spun) * (1 - Math.exp(-dt / 0.16)); pose.yaw += stage.spun * p.orbit; }
+    // the flat as an architect's plan: straight down, almost without perspective
+    planK += ((p.study > 0.5 && stage.study.plan ? 1 : 0) - planK) * (1 - Math.exp(-dt / 0.28)); if (planK > 0.001) { pose.pitch = mix(pose.pitch, 89.4, planK); pose.yaw = mix(pose.yaw, 0, planK); pose.fov = mix(pose.fov, 14, planK); }
     prev = { ...pose };
     const L = lightAt(stage.now, pose.hour, stage.day), away = performance.now() - stage.seen > 5000 || stage.calm;
 
@@ -60,11 +63,14 @@ export async function boot(canvas) {
     U.uHaze.value.set(d * pose.near, pose.thick, L.mist * pose.mist, 1);
 
     /* what moves in the model */
-    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01;
+    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; M.toCome.visible = p.rest > 0.01; M.inkB.uShow.value = p.rest * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
     M.drawer.visible = M.flatCast.visible = p.out > 0.001 || p.near < 0.9; M.slide(p.out); if (!stage.calm) M.tick(time, dt);
     M.way.uWay.value = p.way; M.way.uFromP.value = stage.way.from; M.way.uPick.value = stage.way.pick; M.way.uGrow.value += ((p.way > 0.3 ? 1 : 0) - M.way.uGrow.value) * (1 - Math.exp(-dt / 0.6));
     if (stage.study.bhk !== shown.bhk) { shown.bhk = stage.study.bhk; M.makeFlat(shown.bhk); for (const k in M.flats) { const on = +k === shown.bhk; M.flats[k].group.visible = on; M.flats[k].twins.forEach(t => { t.visible = on; }); } }
     mine += ((stage.booked ? 1 : 0) - mine) * (1 - Math.exp(-dt / 0.35)); M.mine.visible = mine > 0.02; M.mine.scale.setScalar(0.6 + 0.4 * mine);
+
+    M.status.set(p.avail, stage.avail.flat, stage.avail.index, stage.avail.bhk);
+    const F = M.flats[stage.study.bhk], room = p.study > 0.3 && F && stage.study.room && F.rooms.find(r => r.id === stage.study.room); M.mark.visible = !!room; if (room) { const b = F.box(room); M.mark.position.x = b.x; M.mark.position.z = b.z; M.mark.scale.set(b.w, b.d, 1); } if (F) F.swing.visible = planK > 0.6;
 
     /* shadows: drawn again only when the sun, the view or the building has moved; every third frame for traffic */
     const study = p.study > 0.5; for (const c of E.casters.children) c.visible = study ? c === M.flatCast : c === M.flatCast ? M.flatCast.visible : c.userData.off !== true;
@@ -88,7 +94,10 @@ export async function boot(canvas) {
     where([x, y, z]) { V.set(x, y, z).project(cam); return V.z > 1 ? null : [(V.x * 0.5 + 0.5) * E.size2[0], (-V.y * 0.5 + 0.5) * E.size2[1], V.z]; },
     label(f) { labels.add(f); return () => labels.delete(f); },
     sunIn(hour, date = stage.now) { const s = sunAt(date, hour), v = toVec(s); return M.flats[shown.bhk] ? M.flats[stage.study.bhk]?.sunIn([v[0], v[1], v[2]]) : []; },
-    roomAt(cx, cy) { return null; },
+    // the line of sight through a point of the screen, for picking a flat or a room
+    ray(cx, cy) { const [W, H] = E.size2; V.set((cx / W) * 2 - 1, -(cy / H) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize(); return [[cam.position.x, cam.position.y, cam.position.z], [V.x, V.y, V.z]]; },
+    pick(cx, cy) { return M.status.pick(...api.ray(cx, cy)); },
+    roomAt(cx, cy) { const [o, d] = api.ray(cx, cy), D = M.drawer.position, t = (D.y - o[1]) / d[1], F = M.flats[stage.study.bhk]; return F ? F.roomAt(o[0] + d[0] * t - D.x, o[2] + d[2] * t - D.z) : null; },
   };
   stage.engine = api; stage.tell({ state: 'live', progress: 1 });
   return api;

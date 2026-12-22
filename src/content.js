@@ -70,7 +70,7 @@ export const HOURS = [['Monday to Saturday', '9:30 to 19:00'], ['Sunday', '10:00
 
 // Every stand-in picture on the site, with its Pexels page (free to use under the Pexels licence).
 export const CREDITS = [
-  ['Hero film, aerial', 'video', 18005655], ['Hero film, living room', 'video', 10135156],
+  ['Film of a living room', 'video', 10135156],
   ['Arundelpet tower', 'photo', 37019051], ['Amaravati Road towers', 'photo', 33848325], ['Gorantla towers', 'photo', 36342575],
   ['Bright living room', 'photo', 9494898], ['Living room with white sofa', 'photo', 27164969],
   ['Open plan living room', 'photo', 2030037], ['Living room with teal wall', 'photo', 6585598], ['Living room with marble wall', 'photo', 39829283],

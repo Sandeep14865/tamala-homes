@@ -47,3 +47,18 @@ export function SunTool({ head, lead, id, as: H = 'h2', extra }) {
     </div>
   );
 }
+
+// the names of the rooms, over the flat while the sun is being moved
+export function Rooms() {
+  const live = useStage(s => s.state) === 'live', box = useRef(null);
+  useEffect(() => { if (!live) return; let shown = 0, els = [];
+    const off = stage.engine.label(() => {
+      const el = box.current, on = stage.view ? Math.min(1, Math.max(0, stage.view.study * 3 - 2)) : 0, M = stage.engine.M; if (!el) return; el.style.opacity = on; if (!on) return;
+      if (shown !== stage.study.bhk && M.flats[stage.study.bhk]) { shown = stage.study.bhk; el.textContent = ''; els = M.flats[shown].rooms.filter(r => r.w * r.d > 70 && r.list !== false).map(r => { const s = document.createElement('span'); s.textContent = r.name; el.append(s); return [s, M.flats[shown].centre(r)]; }); }
+      const D = M.drawer.position; for (const [s, [x, z]] of els) { const q = stage.engine.where([D.x + x, D.y + 0.2, D.z + z]); if (q) s.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -50%)`; }
+    });
+    return off;
+  }, [live]);
+  return <div className="rooms" ref={box} aria-hidden="true" />;
+}
+
