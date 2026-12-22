@@ -12,7 +12,7 @@ const SITE = `http://localhost:${process.env.PORT || 5173}`;
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // one Chrome on the machine's own graphics chip, driven over its debugging port
-export async function browser(width, height) {
+export async function browser(width, height, scale = 1) {
   const profile = mkdtempSync(join(tmpdir(), 'tamala-pictures-'));
   const chrome = spawn(CHROME, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--disable-component-update', '--disable-background-networking', '--hide-scrollbars', '--use-angle=metal', '--ignore-gpu-blocklist', `--window-size=${width},${height}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await new Promise((ok, no) => { let b = ''; chrome.stderr.on('data', d => { b += d; const m = b.match(/ws:\/\/[^\s]+/); if (m) ok(m[0]); }); setTimeout(() => no(new Error('Chrome did not start')), 15000); });
@@ -22,7 +22,7 @@ export async function browser(width, height) {
   ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (open.has(m.id)) { open.get(m.id)(m.result); open.delete(m.id); } });
   const send = (method, params = {}) => new Promise(r => { open.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   const run = async expression => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-  await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   // waits for the time and for enough drawn frames: on a busy machine frames are few, and the model only moves when it draws
   const settle = ms => run(`new Promise(done => { const t0 = performance.now(); let n = 0; const f = () => { n++; if (performance.now() - t0 >= ${ms} && n >= ${Math.ceil(ms / 50)}) done(); else requestAnimationFrame(f); }; requestAnimationFrame(f); })`);
   // the screen as a PNG; one flat colour means the model was not drawn yet, so it looks again

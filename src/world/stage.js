@@ -37,13 +37,28 @@ const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx:
 const KEYS = Object.keys(REST);
 let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
 export function direct(make, key) { script = make; stage.key = key; curves = kept = null; measure(); }
+const root = document.documentElement;
+// how far everything throws its shadow at an hour of the day, and how wide the big words are then
+const cast = hour => { const s = sunAt(stage.now, hour), up = Math.max(0.16, s.alt), len = Math.min(2.6, 0.55 / Math.tan(up)); return { side: -Math.sin(s.az) * len, down: 0.35 + len * 0.34, wide: (75 + 50 * Math.min(1, Math.max(0, (len - 0.35) / 1.5))).toFixed(1) }; };
+// how far to the right the words of a scene reach at that hour: by the letters themselves, not by their boxes. A step's title counts at the size it has when its turn comes
+const letters = document.createRange();
+function reach(el, hour) {
+  const name = el.querySelector('.stretch'), titles = [...el.querySelectorAll('li h3')], on = el.querySelector('li.is-on h3'), size = e => parseFloat(getComputedStyle(e).fontSize), walk = document.createTreeWalker(el, 4); let far = 0;
+  for (const h of titles) h.style.transition = 'none';   // they grow and shrink over half a second: what counts is where that ends
+  const big = on ? size(on) : 0;
+  if (name) name.style.setProperty('--wide', cast(hour).wide);
+  while (walk.nextNode()) { const n = walk.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('.sr-only, .print, [aria-hidden=true]')) continue; const k = big && e.matches('li h3') ? Math.max(1, big / size(e)) : 1; letters.selectNodeContents(n); for (const q of letters.getClientRects()) far = Math.max(far, q.left + q.width * k); }
+  if (name) name.style.removeProperty('--wide');
+  for (const h of titles) h.style.transition = '';
+  return far;
+}
 export function measure() {
   if (!script) return;
   const before = curves && Y !== null && !stage.calm ? sample(Y) : null;
   // the model is drawn as tall as the window gets when a phone's browser puts its bars away (100lvh)
   const W = innerWidth, H = innerHeight, full = document.querySelector('.world')?.clientHeight || H; stage.tall = W / H < 0.92;
   const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], docH = document.documentElement.scrollHeight - H; marks = []; spans = {}; tallness = H;
-  let beat = null, fit = null, stick = null;
+  let beat = null, fit = null, beside = null, far = 0, stick = null;
   for (const s of shots) {
     const el = document.querySelector(`[data-beat="${s.beat}"]`); if (!el) continue;
     const r = el.getBoundingClientRect(), top = r.top + scrollY, y = Math.min(docH, Math.max(0, s.from === 'enter' ? top - H + s.t * r.height : top + s.t * Math.max(0, r.height - H)));
@@ -52,10 +67,14 @@ export function measure() {
     // on a phone the words take the lower part of the screen. The haze behind them is made as tall as they are (--words), and
     // the subject is centred in what is left above them, smaller if it must be. fit holds for the whole scene: the words, the
     // subject's height over the screen's width, and how far its middle stands below the point looked at (scripts.js)
-    if (s.beat !== beat) { beat = s.beat; fit = null; spans[beat] = [top, r.height]; stick = el.querySelector('.beat__stick'); const c = stick && stick.querySelector(':scope > .side'); if (c) { stick.style.setProperty('--words', `${c.offsetHeight}px`); if (watch && !c.matches('.build')) watch.observe(c); } }
+    if (s.beat !== beat) { beat = s.beat; fit = beside = null; far = 0; spans[beat] = [top, r.height]; stick = el.querySelector('.beat__stick'); const c = stick && stick.querySelector(':scope > .side'); if (c) { stick.style.setProperty('--words', `${c.offsetHeight}px`); if (watch && !c.matches('.build')) watch.observe(c); } }
     const row = { ...last };
     if (s.p && s.p.fit !== undefined) fit = s.p.fit;
     if (stage.tall && fit) { const c = el.querySelector(fit[0]); if (c) { if (watch && !c.matches('.build')) watch.observe(c); const free = Math.max(110, stick.offsetHeight - c.offsetHeight - 78), k = Math.max(1, (fit[1] * W * 1.04) / free); row.w *= k; row.sy = (66 + free / 2 - (fit[2] * W) / k) / full - 0.5; } }
+    // on a wide screen the words stand to the left, and the subject begins a little to the right of the longest line, smaller if it
+    // must be. beside: how far the subject reaches to the left and to the right of the point looked at, over the screen's width
+    if (s.beside) beside = s.beside;
+    if (!stage.tall && beside) { const c = el.querySelector('.side'); if (!far || c.querySelector('.stretch')) far = reach(c, num(row.hour)); const from = (far + 26) / W, [l, r] = beside, at = 0.5 + row.sx; if (from > at - l) { const k = Math.max(1, (l + r) / (Math.max(0.985, at + r) - from)); row.w *= k; row.sx = from - 0.5 + l / k; } }
     x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...row, w: Math.log(row.w), hour: num(row.hour), r: row.r || row.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]);
   }
   // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
@@ -71,15 +90,12 @@ export function sample(y) { if (!curves) return null; const o = {}; for (const k
 
 /* ---------- one loop for everything that follows the scroll ---------- */
 let raf = 0, last = 0, woke = 0, skip = false, Y = null, was = 0, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
-const root = document.documentElement;
 function paint(hour, night, L) {
   // the page wears the colours of the hour; written only when they have really moved, a style change is never free
   if (dark !== (L.ink > 0.5)) { dark = L.ink > 0.5; root.dataset.sky = dark ? 'night' : 'day'; }
   if (Math.abs(hour - painted) < 0.035) return; painted = hour;
   const fog = css(L.fog); if (fog !== lastFog) { lastFog = fog; root.style.setProperty('--sky', fog); }
-  const s = sunAt(stage.now, hour), up = Math.max(0.16, s.alt), side = -Math.sin(s.az), len = Math.min(2.6, 0.55 / Math.tan(up));
-  // which way and how far everything on the page throws its shadow
-  root.style.setProperty('--sun-x', (side * len).toFixed(3)); root.style.setProperty('--sun-y', (0.35 + len * 0.34).toFixed(3)); root.style.setProperty('--wide', (75 + 50 * Math.min(1, Math.max(0, (len - 0.35) / 1.5))).toFixed(1));
+  const c = cast(hour); root.style.setProperty('--sun-x', c.side.toFixed(3)); root.style.setProperty('--sun-y', c.down.toFixed(3)); root.style.setProperty('--wide', c.wide);
 }
 function loop(t) {
   raf = requestAnimationFrame(loop);

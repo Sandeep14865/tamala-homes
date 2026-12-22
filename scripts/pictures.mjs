@@ -9,8 +9,8 @@ import { browser } from './chrome.mjs';
 
 const pub = resolve(import.meta.dirname, '../public'), only = process.argv[2], some = process.argv.slice(3), want = name => !some.length || some.includes(name);
 const HOME = [['hero', 0], ['dive', 0.36], ['p0', 0.5], ['p1', 0.5], ['p2', 0.5], ['build', 0.97], ['flat', 0.6], ['life', 0.17], ['town', 0.6], ['visit', 0.4], ['foot', 0.92]], PROJECTS = ['arundelpet', 'amaravati-road', 'gorantla'];
-async function stills(kind, width, height) {
-  const b = await browser(width, height), dir = resolve(pub, 'media/day'); mkdirSync(dir, { recursive: true });
+async function stills(kind, width, height, scale) {
+  const b = await browser(width, height, scale), dir = resolve(pub, 'media/day'); mkdirSync(dir, { recursive: true });
   const save = async (name, png) => { const o = await sharp(png).webp({ quality: 74, effort: 5 }).toFile(resolve(dir, `${name}-${kind}.webp`)); console.log(`media/day/${name}-${kind}.webp  ${Math.round(o.size / 1024)} KB`); };
   try {
     await b.page('/', '.page'); for (const [beat, t] of HOME) if (want(beat)) await save(beat, await b.shot(beat, t));
@@ -24,5 +24,6 @@ async function share() {
     for (const k of PROJECTS) { await b.page(`/projects/${k}`, '.nav, .side__go'); await save(`share-${k}.jpg`, await b.shot('phero', 0)); }
   } finally { await b.close(); }
 }
-await Promise.all([...(only === 'share' ? [] : [stills('w', 1600, 1000), stills('t', 800, 1600)]), ...(only === 'stills' ? [] : [share()])]);
+// the wide ones are 1600 by 1000 too, but taken in a small laptop's window: words take more of it, and the buildings stand clear of them
+await Promise.all([...(only === 'share' ? [] : [stills('w', 1280, 800, 1.25), stills('t', 800, 1600)]), ...(only === 'stills' ? [] : [share()])]);
 process.exit(0);
