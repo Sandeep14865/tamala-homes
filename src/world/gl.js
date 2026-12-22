@@ -1,4 +1,4 @@
-// Kept apart from viewer.js so checking for WebGL never pulls three.js into the first load.
+// Kept apart from the model so checking for WebGL never pulls three.js into the first load.
 export function webglOK() {
   try {
     const c = document.createElement('canvas');

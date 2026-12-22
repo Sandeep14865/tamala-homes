@@ -1,27 +1,37 @@
 # Tamala Homes
 
-A website for a fictional apartment builder in Guntur, Andhra Pradesh: three projects (Arundelpet, Amaravati Road, Gorantla), each with a project page, a 3D tower, floor plans and a visit form. Tamala Homes is a coined name for now. All photos and films are Pexels stand-ins; phone numbers, addresses, prices and project facts are placeholders.
+A website for a fictional apartment builder in Guntur, Andhra Pradesh: three projects (Arundelpet, Amaravati Road, Gorantla), each with its own page, and a visit form. Tamala Homes is a coined name for now. The buildings and the town are our own 3D model; the photographs and the one film are Pexels stand-ins; phone numbers, addresses, prices and project facts are placeholders.
 
 - **Live site:** https://sandeep14865.github.io/tamala-homes/
 - **Repo:** https://github.com/Sandeep14865/tamala-homes (public). Every push to `main` deploys through `.github/workflows/pages.yml`.
 
+## The idea
+
+**One day in Guntur.** The whole site is lit by one real sun, worked out for Guntur and today's date. Scrolling the home page is a day passing over a live model of the town, in which TAMALA HOMES stands as two rows of buildings: one unbroken camera move from a muggu drawn before dawn, through the three projects in the morning, a tower built by noon, a flat opened in the afternoon, the garden before sunset, the town at dusk, to a visit booked at night. Everything that throws a shadow, on the model or on the page, takes it from that sun.
+
+Two things make it useful and not only pretty: you drag the sun along its arc and see where it falls in the flat, and on a project page after dark **a lit window is a flat still free**.
+
 ## Stack and layout
 
-React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), Framer Motion for animation, Lenis for smooth wheel scrolling, three.js for the 3D tower and floor plans.
+React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 0.170 for the model, Framer Motion for the page, Lenis for smooth wheel scrolling.
 
 | File | What it holds |
 |---|---|
-| `src/App.jsx` | Router, intro, page curtain |
-| `src/lib.jsx` | History router (`BASE`, `Link`, `navigate`), motion helpers (`Words`, `Rise`, `Picture`, `Magnetic`, `Counter`), springs |
-| `src/components.jsx` | Nav, cursor, hero, 3D frame, visit form, footer |
-| `src/Home.jsx` | Home sections: projects, map, promise, build stages, amenities, visit |
-| `src/Project.jsx` | Project pages |
-| `src/Orb.jsx` | The travelling turmeric shape on the home page |
-| `src/fx.jsx` | Signature moments: `Dome`, `Leaf`, `Marquee`, `Giant`, `Chapter`; the leaf masks |
-| `src/smooth.js` | Smooth wheel scrolling (Lenis) and the site's own scroll helpers |
-| `src/Legal.jsx` | Privacy, terms, credits |
-| `src/content.js`, `src/data.js` | Page copy; flats, plans, map, contacts |
-| `src/three/*` | Imperative three.js scenes, each with `dispose()`; `plankit.js` builds the furnished floor plans |
+| `src/App.jsx` | Router: one model behind every page, the loader, the nav, the pages over it |
+| `src/World.jsx` | The canvas, the loader (the muggu), and the stills that stand in where WebGL is missing |
+| `src/scripts.js` | **The camera's script for each page**: a list of shots |
+| `src/beats.jsx` | `Beat` (a tall section that holds one screen while the camera moves), `Show` (words on stage from one point to another) |
+| `src/Home.jsx`, `src/Project.jsx`, `src/Legal.jsx` | The pages |
+| `src/components.jsx` | Photographs as prints, the visit form, the footer |
+| `src/nav.jsx` | The nav: sections along the sun's arc; the phone menu |
+| `src/suntool.jsx` | Drag the sun over the flat |
+| `src/lib.jsx`, `src/smooth.js` | `BASE`, `Link`, `navigate`, `srcSet`, `useFocusTrap`; every scroll the site makes (`scrollToY`) |
+| `src/content.js`, `src/data.js` | Page copy; flats, plans, drive times, contacts |
+| `src/world/stage.js` | The director: turns the scroll into one set of values a frame, and lights the page (`--sky`, `--sun-x`, `--sun-y`, `--wide`, `data-sky`) |
+| `src/world/sun.js` | Guntur's sun for any date and hour, and what its light does to the colours |
+| `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain); the one plaster shader |
+| `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `model.js` | What is built: the town and the letters, our towers, Gorantla's garden, trees and lamps, a furnished flat, all of it together |
+| `src/world/mesher.js`, `muggu.js`, `places.js` | Plaster shapes into one geometry; the muggu's rule; where things stand |
 | `src/styles.css` | All styles, one file |
 
 Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
@@ -29,45 +39,51 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 ## Commands
 
 - `npm run dev`: dev server on http://localhost:5173/
-- `npm run build`: builds to `dist/`, then `scripts/spa-pages.mjs` copies `index.html` to every route and to `404.html` for static hosting
-- `node scripts/posters.mjs`: regenerates the 3D poster images (needs the dev server running)
-- `node scripts/sizes.mjs`: makes the 480, 800 and 1200 px copies of every photo in `public/media/img` (run it after adding or changing a photo)
+- `npm run build`: builds to `dist/`, then `scripts/spa-pages.mjs` writes one `index.html` per route (own title, description and link preview) and `404.html`
+- `node scripts/pictures.mjs [stills|share]`: photographs the live model for the stand-in stills (`public/media/day`) and the link previews (`public/share*.jpg`). **Run it after the model or a camera script changes.**
+- `node scripts/brochures.mjs [key]`: prints the four PDF brochures (`public/brochures`), look in `scripts/brochure.css`. **Run it after a fact, a plan or the model changes.**
+- `node scripts/sizes.mjs`: the 480, 800 and 1200 px copies of every photo in `public/media/img` (after adding or changing a photo)
+- `node scripts/letters.mjs`, `palm.mjs`, `telugu.mjs`: the building letters, the palm shadow and the Telugu words as outlines (rarely needed)
+
+`pictures` and `brochures` drive a headless Chrome (`scripts/chrome.mjs`) against the running dev server; `PORT=5174` if it is on another port. They take about a minute.
 
 ## Rules that must hold
 
-- **Paths go through `BASE`.** The site is served from the `/tamala-homes/` sub-folder. Media and file paths are written as `` `${BASE}/media/...` `` and links use `Link` from `src/lib.jsx`. A bare `/media/...` string breaks the live site.
+- **Paths go through `BASE`.** The site is served from the `/tamala-homes/` sub-folder. Write files as `` `${BASE}/media/...` `` and links with `Link`. A bare `/media/...` breaks the live site.
 - **Text selection is off site-wide** (`user-select: none`). This is deliberate.
-- **Motion:** use springs with no bounce (`SPRING` in `lib.jsx`); bounce only after a flick or drag. Every animation needs a calm `prefers-reduced-motion` fallback.
-- **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link (rows that do something hold a `.rows__btn`). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap` from `lib.jsx`: Tab stays inside, Escape closes, focus goes back. Groups of choices that swap a view are real tabs (`role="tab"`, arrow keys, one Tab stop). Text split up for animation keeps a whole `.sr-only` copy and hides the pieces with `aria-hidden`. Style state from `aria-selected` / `aria-pressed`, not from a class alone.
-- **Keep it light on phones.** Photos go through `srcSet()` in `lib.jsx` (Picture does it for you) with a `sizes` that matches the slot. The hero film is 2.0 MB on desktop and 0.8 MB on phones (H.264, no sound), skipped on Save-Data and 3G or slower, where the WebP poster stays. Google maps mount only when they come near (`useNear`).
-- **Each page has its own title and link preview.** `scripts/spa-pages.mjs` writes them into every route's HTML at build time with absolute addresses (`SITE_URL`, default the Pages address). A new route goes in its list, with a 1200×630 share picture in `public/`.
-- **Mobile is a first-class target.** Check every change at 390px wide as well as on desktop.
+- **One yellow, `#e0a526`,** for every accent on every page.
+- **The sun is real.** Light, shadow and the sentence under the sun slider come from `sun.js` and the flat's real openings. Never paint a patch of sun where the sum says there is none.
+- **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three.
+- **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link. Tabbing to a control inside a scene brings the page to the point where it is on stage (`Beat` does this). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap`. Groups that swap a view are real tabs or radio buttons. Style state from `aria-selected` / `aria-pressed`.
+- **Phones are first-class.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`). three.js and the model load after the page. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
+- **Each page has its own title and link preview** (`scripts/spa-pages.mjs`). A new route goes in its list.
+- **Copy:** plain and specific, only facts we have, no em dashes. Numbers in plans add up: carpet area is worked out from the drawn rooms, balconies apart.
 
-## Look (second revamp, Nov 26, 2026; the client gave free rein, so these are the current choices, not fixed rules)
+## Changing what the camera does
 
-- **Colours:** limewash `#f1f2ec` (background), tamala green `#0f231d` (ink, dark sections, buttons), leaf green `#2f6b52` (hover and selected text, focus ring on light), turmeric `#e0a526` (the one yellow: accents, the travelling shape, button hover sweep, focus ring on dark). The old action blue is retired; don't bring it back unless asked.
-- **Type:** Instrument Serif for headings, names and big numbers, with italic accents written as `*word*` in heading text (`Words` turns them italic). Anek Latin for body and UI. The brand name itself ("Tamala Homes": nav, home hero, footer) is the heavy condensed Anek wordmark. `font-synthesis: none`, so the single-weight serif is never faked bold.
-- **Home hero (`FilmHero`):** the aerial film plays inside the letters of the wordmark, which are real holes cut in the solid green ground (an SVG mask, not a blend: a blend let the film's shadows leak into the ground and made the name hard to read). A fine cream outline traces the letters until the dive starts. Scrolling dives through the l of Tamala by narrowing the SVG's viewBox (vector, so edges stay sharp at any depth) until the film fills the screen, then it leaves as a card under the projects. The film's brightness never changes on the way: its brighter grade is baked into the files (ffmpeg `eq=gamma=1.32:saturation=1.06` on the original encodes from commit `ebf2658`, then x264 veryslow CRF 30, posters graded the same way), not a CSS filter that would have to ramp back down. Project pages keep the photo hero (`Hero`) with the name in serif.
-- **The leaf is the window:** the intro draws a turmeric leaf while it counts, then the leaf opens as a window onto the page; between pages a green leaf grows to close the old page and the new one opens through a leaf (`APERTURE` / `LEAF` masks in `fx.jsx`). Plain fades with less motion.
-- **Smooth scrolling (`src/smooth.js`, Lenis):** mouse and trackpad only, off for touch and for less motion; paused while the menu or the photo viewer is open. Every scroll the site makes goes through `scrollToY` / `scrollToEl`.
-- **Film grain:** a fine animated grain over everything (`.grain`), still on touch and with less motion, gone with more contrast.
-- **Map:** the Google embed, toned toward the palette (desaturated, warm) and in full colour on hover.
-- **Visit form:** the day is chosen from the next twelve days as a row of real radio buttons (arrow keys move), not a date box.
-- **Build stages:** the heading and the four stage titles are turmeric; photos change with a wipe, never a blend.
-- **Contrast:** text must pass WCAG AA (muted grey is `#56665e`). The one exception is turmeric text on the light background, the client's choice.
-- **Enquiries go through WhatsApp:** the visit form and the "Ask about this flat" button open a pre-filled WhatsApp message; email is only a fallback link.
-- **Floor plans add up:** carpet area is worked out from the drawn rooms (`open` rooms, the balconies and sit-out, are left out and shown apart) next to the super built-up figure.
-- **Floor plans are furnished, Vastu-aligned and cheap to draw (Dec 2026):** both flats in `PLANS` (`src/data.js`) have an east entrance, pooja room in the north-east, kitchen in the south-east, master bedroom in the south-west, with every door, window and piece of furniture listed (the format is explained above `PLANS`). `src/three/plankit.js` builds a plan once into three draw calls: all solid parts in one vertex-coloured geometry, all glass in another, and the floor as one painted canvas texture (oak planks, tiles, marble, deck) with soft contact shadows baked in. Walls are cut at 4.2 ft with dark cut tops, 9 inch outside and 4.5 inch inside. The layout view adds a drawn layer of door swings; a picked room gets one turmeric plane; a compass turns with the model. New furniture goes in `ITEMS` in `plankit.js`. After changing a plan, run `node scripts/posters.mjs` for its poster.
-- **Raised sheets:** cards and panels float above the page, sharing `--sheet`, `--lift` and `--edge`. Things you click as a whole (project cards, gallery photos) lean toward the mouse (`Tilt` / `useTilt`); maps and 3D views you drag stay level.
-- **Signature moments (`src/fx.jsx`):** chapter lines on every heading (`Head chapter={[n, 'Name']}`), dark sections rising on a curved edge (`Dome`), the promise photo opening out of the leaf (`Leaf`), one giant italic word measured to the width (`Giant`), marquee bands alternating serif italic and condensed caps (`Marquee`), the footer name over towers at dusk.
-- **Nav:** a full-width bar over the hero; past it, a floating glass capsule.
-- **Amenities:** round photos that roll in; a swipe row on phones.
-- **Travelling shape (`Orb.jsx`):** one turmeric shape follows the home page, resting at `<Spot shape="..."/>` markers. It sits on the page (absolute, page coordinates), holds still at full size for the first and last fifth of each gap and glides through the middle. All shapes rest at one size (136px desktop, 68px phone). Desktop: the section name curves round inside the shape in pure black. Phone: a one-word cream tag slides out beside it.
+A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently, and `fit` keeps the subject in the space a phone's card leaves free. Values glide between shots on a curve that never overshoots.
+
+In the dev server `window.__stage` is the live director; `__stage.direct(() => [shot], __stage.key)` tries a shot at once.
+
+A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLANS` in `data.js` (the format is explained above it).
+
+## Look (third revamp, Dec 22, 2026; the client gave free rein, so these are the current choices, not fixed rules)
+
+- **Light and colour:** limewash plaster and tamala green under the hour's own sky. By day ink `#0f231d` on warm white slabs, after dark cream on deep green; the two cross over together (`data-sky`, registered colour properties). Turmeric `#e0a526` for the main button, the sun and the chosen thing.
+- **Type:** Anek Latin only, extra condensed and heavy for names, normal width for text. Big words stretch with the sun as shadows do (`.stretch`, `--wide`). Three words are in Telugu, drawn as outlines.
+- **Slabs and prints:** words that need a ground sit on plain slabs lit by the sun (`--cast`); photographs are prints set down a little askew. No glass, no decorative gradients.
+- **Project pages** alternate limewashed walls (`.wall`: words and photographs, with palm shadows moving over them) and wide openings onto the model.
+- **The muggu** opens the site, stands in the plaza of the model and draws itself beside a confirmed booking. It follows the true rule (`muggu.js`), so it always closes.
+- **Enquiries go through WhatsApp:** the visit form and "Ask about this flat" open a filled-in message; email is only a fallback.
+- **Status is a sun:** full for ready, half for under construction, a ring for launching soon.
+
+Earlier looks are one step away: tags `before-revamp`, `before-revamp-2` and `before-revamp-3` (the film-in-letters home page with serif headings).
 
 ## How to check a change
 
-1. Run the dev server and look at the change at 1440×900 and at 390×844.
+1. Run the dev server and look at 1440×900 and 390×844, on the home page and on a project page.
 2. No errors in the console.
-3. For motion, scroll through it, including a fast flick and a jerky wheel; one still frame doesn't show motion problems.
-4. Before a risky experiment, tag the current commit (for example `git tag amenities-list-version`) so going back is one step.
-5. After pushing, confirm the Pages run passed (`gh run list -L1`) and the change is in the live bundle.
+3. Scroll right through, including a fast flick and a jump with End; one still frame doesn't show motion problems. Then again with less motion switched on.
+4. Tab through what you changed.
+5. Before a risky experiment, tag the current commit so going back is one step.
+6. After pushing, confirm the Pages run passed (`gh run list -L1`) and the change is in the live page.
