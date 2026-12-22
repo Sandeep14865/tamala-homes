@@ -1,0 +1,48 @@
+// The camera's script for each page: where it looks from at each point of the scroll, and what hour it is there.
+// x, y, z what it looks at (metres; the name stands in the south, the projects in order up the road north), yaw the bearing
+// it looks from, pitch how far above, w how many metres fit across the screen, sx and sy where the subject sits on the
+// screen. hour: r, n and s are sunrise, noon and sunset today. p holds what a tall screen does differently.
+import { AT } from './world/places.js';
+
+export const home = tall => {
+  const L = AT.letters[1], P = AT.plaza[1];
+  return [
+    { beat: 'hero', t: 0, x: 4, y: 0, z: L + 6, yaw: 0, pitch: 57, w: 640, sy: -0.062, hour: 'r2.35', hand: 1, r: 330, tilt: 0.45, mist: 0.35, birds: 1, p: { fov: 44, w: 480, pitch: 63, sy: -0.09, r: 400 } },
+    { beat: 'hero', t: 0.62, w: 600, pitch: 54, p: { w: 465, pitch: 61 } },
+    { beat: 'dive', t: 0.02, x: 16, z: P - 26, pitch: 31, w: 270, sy: 0, hand: 0, hour: 'r2.6', r: 240, tilt: 0.7, p: { w: 210, pitch: 33, sy: 0.1 } },
+    { beat: 'dive', t: 0.3, x: 16, y: 11, z: P - 96, pitch: 10, w: 118, sy: 0.16, hour: 'r2.75', r: 150, thick: 520, near: 1.1, p: { w: 74, pitch: 11, sy: 0.17 } },
+    { beat: 'dive', t: 0.62, x: 10, y: 14, z: 128, yaw: -5, pitch: 9, w: 116, sy: 0.18, hour: 'r2.95', p: { w: 74, sy: 0.18 } },
+    { beat: 'dive', t: 0.98, x: 6, y: 17, z: 64, yaw: -16, pitch: 10, w: 128, sy: 0.14, hour: 'r3.15', birds: 0, p: { w: 84 } },
+    { beat: 'p0', t: 0.12, x: 62, y: 15, z: 34, yaw: -37, pitch: 13, w: 112, sx: 0.17, sy: 0.01, hour: 'r3.4', r: 90, thick: 620, near: 1, p: { w: 62, sx: 0, sy: -0.17, pitch: 15 } },
+    { beat: 'p0', t: 0.88, yaw: -17, pitch: 16, w: 118, hour: 'r4', p: { w: 66 } },
+    { beat: 'p1', t: 0.14, x: 66, y: 21, z: -334, yaw: -42, pitch: 11, w: 168, sx: 0.17, hour: 'r4.5', r: 120, p: { w: 104, sx: 0, sy: -0.15, pitch: 14 } },
+    { beat: 'p1', t: 0.88, yaw: -18, pitch: 15, w: 176, hour: 'n-1', p: { w: 108 } },
+    { beat: 'p2', t: 0.14, x: -16, y: 20, z: -706, yaw: -27, pitch: 12, w: 214, sx: 0.2, hour: 'n-0.5', build: 0, lines: 1, rise: 0, r: 150, p: { w: 138, sx: 0, sy: -0.15, pitch: 16 } },
+    { beat: 'p2', t: 0.9, yaw: -11, pitch: 14, w: 208, hour: 'n0.1', p: { w: 134 } },
+    { beat: 'build', t: 0.05, build: 0.015, hour: 'n0.3' },
+    { beat: 'build', t: 0.28, yaw: -3, build: 0.1, rise: 5, hour: 'n0.8' },
+    { beat: 'build', t: 0.52, yaw: 9, pitch: 15, build: 0.5, rise: 50, hour: 'n1.6' },
+    { beat: 'build', t: 0.76, yaw: 20, pitch: 14, build: 0.8, lines: 0, hour: 'n2.3' },
+    { beat: 'build', t: 0.98, yaw: 24, pitch: 13, w: 204, build: 1, hour: 's-2.9', p: { w: 130 } },
+    { beat: 'flat', t: 0.04, x: -70, y: 24, z: -712, yaw: -20, pitch: 22, w: 92, sx: 0.12, out: 0, hour: 's-2.6', r: 60, p: { w: 60, sx: 0, sy: -0.12 } },
+    { beat: 'flat', t: 0.22, x: -84, y: 25, z: -710, yaw: -18, pitch: 38, w: 50, sx: 0.17, out: 0.55, hour: 's-2.4', r: 34, tilt: 0.3, p: { w: 34, sx: 0 } },
+    { beat: 'flat', t: 0.4, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, hour: 's-2.3', p: { w: 15.6, sx: 0, sy: -0.2, pitch: 68, yaw: 0 } },
+    { beat: 'flat', t: 0.84, hour: 's-2.1' },
+    { beat: 'flat', t: 1, x: -78, y: 20, z: -704, yaw: -20, pitch: 34, w: 64, sx: 0.1, sy: 0, study: 0, r: 60, tilt: 0.4, out: 0.82, hour: 's-1.8', p: { w: 46, sx: 0, sy: 0, yaw: -20, pitch: 34 } },
+    { beat: 'life', t: 0.1, x: -20, y: 1.5, z: -651, yaw: 17, pitch: 17, w: 58, sx: 0.12, sy: 0.02, out: 0, kites: 1, hour: 's-1.5', r: 60, tilt: 0.7, thick: 420, p: { w: 34, sx: 0, sy: -0.14 } },
+    { beat: 'life', t: 0.24, yaw: 22, w: 54 },
+    { beat: 'life', t: 0.38, x: -52, y: 3, z: -655, yaw: 58, pitch: 11, w: 46, hour: 's-1.2', p: { w: 32 } },
+    { beat: 'life', t: 0.52, yaw: 63, w: 44 },
+    { beat: 'life', t: 0.64, x: 4, y: 2.4, z: -652, yaw: -38, pitch: 6.5, w: 34, hour: 's-0.9', p: { w: 22 } },
+    { beat: 'life', t: 0.77, yaw: -44, w: 33 },
+    { beat: 'life', t: 0.9, x: -8, y: 1.4, z: -630, yaw: -12, pitch: 20, w: 34, hour: 's-0.6', p: { w: 23 } },
+    { beat: 'life', t: 1, yaw: -6, w: 36, hour: 's-0.45', kites: 1 },
+    { beat: 'town', t: 0.14, x: 30, y: 0, z: -214, yaw: 6, pitch: 47, w: 1210, sx: 0.17, sy: 0.03, kites: 0, way: 0, hour: 's0.2', r: 640, tilt: 0.55, thick: 900, near: 0.9, p: { w: 800, sx: 0, sy: -0.215, pitch: 58, x: 24, z: -190 } },
+    { beat: 'town', t: 0.3, yaw: 4, pitch: 52, way: 1, hour: 's0.62' },
+    { beat: 'town', t: 0.94, yaw: -4, pitch: 54, hour: 's0.95' },
+    { beat: 'visit', t: 0.1, x: -16, y: 24, z: -716, yaw: 24, pitch: 7, w: 112, sx: 0.2, sy: 0, way: 0, hour: 's1.5', r: 110, thick: 620, near: 1, p: { w: 74, sx: 0, sy: -0.17, pitch: 9 } },
+    { beat: 'visit', t: 1, yaw: 13, w: 104, hour: 's2' },
+    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44 } },
+    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62, sy: 0.1 } },
+  ];
+};

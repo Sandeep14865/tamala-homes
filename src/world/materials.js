@@ -1,0 +1,213 @@
+// One plaster shader for the whole model: walls, roofs, ground, glass, leaves, water. Light is the sun with soft shadows,
+// the sky, the horizon and what bounces off the ground; haze takes the page's own colour, so model and page meet.
+import { ShaderMaterial, Vector2, Vector3, Vector4, Matrix4, DoubleSide, FrontSide, CustomBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor, ZeroFactor, OneFactor, AddEquation } from 'three';
+
+// shared by every material: set once a frame
+export const U = {
+  uSun: { value: new Vector3(0.6, 0.5, 0.4) }, uSunCol: { value: new Vector3(4, 3.6, 3) }, uSky: { value: new Vector3(0.6, 0.7, 0.8) },
+  uSide: { value: new Vector3(0.4, 0.4, 0.4) }, uBounce: { value: new Vector3(0.3, 0.27, 0.2) },
+  uFog: { value: new Vector3(0.94, 0.95, 0.92) }, uGlow: { value: new Vector3(1, 0.97, 0.9) }, uTop: { value: new Vector3(0.7, 0.8, 0.8) },
+  uHaze: { value: new Vector4(200, 900, 0, 1) },          // starts, thickness, ground mist, how much of it all
+  uNight: { value: 0 }, uTime: { value: 0 }, uExpo: { value: 1 }, uWind: { value: 1 },
+  uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) },
+  uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
+  uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },
+  uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
+};
+
+const VARY = /* glsl */`
+varying vec3 vP; varying vec3 vN; varying vec4 vC; varying vec2 vUv2; varying vec4 vM; varying float vD;`;
+
+const VERT = /* glsl */`
+attribute vec4 aCol; attribute vec2 aUv; attribute vec4 aMat;
+#ifdef STEP
+attribute vec2 aStep; uniform float uBuild; varying float vS;
+#endif
+#ifdef SWAY
+uniform float uTime, uWind;
+#endif
+#ifdef TINT
+attribute vec4 aTint;
+#endif
+${VARY}
+void main() {
+  vec3 p = position; vC = aCol; vUv2 = aUv; vM = aMat;
+  #ifdef STEP
+    // each part comes up (or down) into place at its own moment
+    float s = smoothstep(aStep.x, aStep.x + .05, uBuild);
+    vS = uBuild - aStep.x;
+    p.y += (1. - s) * (1. - s) * aStep.y;
+  #endif
+  vec4 w = vec4(p, 1.);
+  vec3 n = normal;
+  #ifdef USE_INSTANCING
+    w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
+  #endif
+  w = modelMatrix * w; n = mat3(modelMatrix) * n;
+  #ifdef SWAY
+    float k = max(0., position.y - .5) * .02 * uWind;
+    w.xz += k * vec2(sin(uTime * 1.3 + w.x * .11 + w.z * .07), cos(uTime * 1.1 + w.z * .13));
+  #endif
+  #ifdef TINT
+    vC.rgb *= aTint.rgb; vM.y = aTint.a * 255.;
+  #endif
+  vP = w.xyz; vN = n;
+  vec4 v = viewMatrix * w; vD = -v.z;
+  gl_Position = projectionMatrix * v;
+}`;
+
+export const COMMON = /* glsl */`
+uniform vec3 uSun, uSunCol, uSky, uSide, uBounce, uFog, uGlow, uTop; uniform vec4 uHaze; uniform float uNight, uTime, uExpo;
+uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform vec4 uMap; uniform float uJit;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+vec2 vogel(int i, int n, float a) { float r = sqrt((float(i) + .5) / float(n)), t = float(i) * 2.39996323 + a; return r * vec2(cos(t), sin(t)); }
+// the sun's shadow: sharp where a thing stands on the ground, softer the further it falls
+float shade(vec3 p, vec3 n) {
+  vec3 s = (uShadowM * vec4(p + n * uShadowP.z, 1.)).xyz;
+  vec2 e = abs(s.xy - .5); float edge = smoothstep(.5, .46, max(e.x, e.y));
+  if (edge <= 0. || s.z >= 1.) return 1.;
+  float a = (ign(gl_FragCoord.xy) + uJit) * 6.2831853, z = 0., c = 0.;
+  for (int i = 0; i < BLOCK; i++) { float d = texture2D(uShadow, s.xy + vogel(i, BLOCK, a) * uShadowP.y).r; if (d < s.z - uShadowP.x) { z += d; c += 1.; } }
+  if (c < .5) return 1.;
+  float r = clamp((s.z - z / c) * uShadowQ.x, uShadowQ.y, uShadowQ.z), l = 0.;
+  for (int i = 0; i < TAPS; i++) l += step(s.z - uShadowP.x, texture2D(uShadow, s.xy + vogel(i, TAPS, a + 1.7) * r).r);
+  return mix(1., l / float(TAPS), edge * uShadowP.w);
+}
+// how much sky a point sees, read off a blurred map of how tall everything around it is
+float open(vec3 p, vec3 n) {
+  float a = texture2D(uHeights, (p.xz + n.xz * 1.6 - uMap.xy) * uMap.zw).r, b = texture2D(uHeights, (p.xz + n.xz * 9. - uMap.xy) * uMap.zw).g;
+  return (1. - .62 * clamp((a - p.y) / 5., 0., 1.)) * (1. - .55 * clamp((b - p.y) / 13., 0., 1.));
+}
+// a soft shoulder, so sunlit plaster keeps its grain instead of burning out, and shade stays a little cool
+vec3 tone(vec3 c) { c *= uExpo; float l = dot(c, vec3(.25, .65, .1)); c = mix(vec3(l), c, 1.1); c = c * (1. + c * .055) / (1. + c * .92); c = mix(c, c * c * (3. - 2. * c), .35); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+vec3 haze(vec3 c, vec3 p, float d, out float f) {
+  vec3 v = normalize(p - cameraPosition);
+  f = 1. - exp(-pow(max(0., d - uHaze.x) / uHaze.y, 1.35));
+  float low = exp(-max(p.y, 0.) * .11) * uHaze.z * (.35 + .65 * vnoise(p.xz * .013 + vec2(uTime * .02, uTime * .008)));
+  f = clamp(1. - (1. - f) * (1. - low * (1. - exp(-d * .0035))), 0., 1.) * uHaze.w;
+  float g = pow(max(dot(v, uSun), 0.), 7.);
+  return mix(c, mix(uFog, uGlow, g * .85), f);
+}`;
+
+const FRAG = /* glsl */`
+${VARY}
+${COMMON}
+uniform vec2 uRes; uniform sampler2D uMuggu; uniform vec4 uMugguAt;
+#ifdef STEP
+varying float vS;
+#endif
+#ifdef MAP
+uniform sampler2D uTex;
+#endif
+float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)); }
+void main() {
+  int kind = int(vM.x + .5); float seed = vM.y / 255.;
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  #ifdef STEP
+    if (vS < 0.) discard;
+  #endif
+  vec3 alb = pow(vC.rgb, vec3(2.2)); float ao = vC.a, glow = 0., rough = 1.; vec3 emit = vec3(0.);
+  vec3 v = normalize(cameraPosition - vP);
+  #ifdef MAP
+    alb = pow(texture2D(uTex, vUv2).rgb, vec3(2.2));
+  #endif
+  // hand-laid plaster is never one flat tone
+  float m = vnoise(vP.xz * .55 + vP.y * .8) * .5 + vnoise(vP.xz * 2.9 + vP.yx * 2.3) * .5;
+  alb *= .955 + .09 * m;
+
+  #ifdef CITY
+  if (kind == 1) {
+    // a house wall: floors of windows with a sunshade over each, drawn rather than built
+    float bay = 2.7 + 1.5 * fract(seed * 7.3), fh = 3.05; vec2 c = vec2(vUv2.x / bay, (vUv2.y - .25) / fh), id = floor(c), f = c - id; vec2 fw = fwidth(c);
+    float see = smoothstep(.55, .16, max(fw.x, fw.y)), up = step(id.y, vM.z - 1.) * step(0., c.y);
+    float r = h12(id + seed * 91.7), wide = .19 + .1 * fract(seed * 13.1);
+    float win = band(f.x, wide, 1. - wide, fw.x * .7) * band(f.y, .3, .76, fw.y * .7) * up * step(.12, r);
+    float hood = band(f.x, wide - .07, 1.07 - wide, fw.x) * band(f.y, .77, .82, fw.y) * up * step(.12, r);
+    float under = band(f.x, wide - .05, 1.05 - wide, fw.x) * band(f.y, .64, .77, fw.y * 1.5) * up;
+    vec3 pane = mix(vec3(.045, .075, .07), vec3(.1, .19, .15), step(.72, fract(r * 17.)));
+    alb = mix(alb, pane, win * .92 * see + win * .35 * (1. - see)); alb = mix(alb, alb * 1.12, hood * see * (1. - uNight)); ao *= 1. - .3 * under * see * (1. - uNight);
+    rough = 1. - .75 * win * see;
+    float on = step(.58, fract(r * 31.7 + seed)) * smoothstep(.15 + .7 * fract(r * 5.3), .25 + .7 * fract(r * 5.3), uNight);
+    emit = mix(vec3(1., .56, .17), vec3(1., .77, .42), fract(r * 9.1)) * win * on * (1.2 + 1.5 * fract(r * 3.7)) * mix(2.3, 1., see); glow = win * on * .85;
+  } else if (kind == 9) {
+    alb *= .93 + .12 * vnoise(vP.xz * .23);
+  } else if (kind == 6) {
+    alb *= .8 + .42 * vnoise(vP.xz * .16) * vnoise(vP.xz * .9 + 7.);
+  } else if (kind == 10) {
+    // rice flour on swept earth: the pattern is brightest where the hand moved slowly
+    vec2 q = (vP.xz - uMugguAt.xy) * uMugguAt.z + .5; float t = texture2D(uMuggu, q).r;
+    float inside = step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.);
+    alb = mix(alb, vec3(.93, .92, .88), t * inside * (.82 + .18 * vnoise(vP.xz * 9.)));
+  } else if (kind == 4) {
+    if (seed > .5) alb = mix(vec3(.92, .88, .78), alb, uNight); float tw = seed > .5 ? .62 + .38 * sin(uTime * 1.7 + vP.x * .9 + vP.z * 1.3) : 1.; emit = alb * uNight * (seed > .5 ? 5.5 : 3.2) * tw; glow = uNight * tw;
+  }
+  #endif
+  if (kind == 5) {
+    // a window of ours: glass by day, a lit room after dark (a = 1 + chance of being lit)
+    float on = smoothstep(.12 + .72 * fract(seed * 5.31), .2 + .72 * fract(seed * 5.31), uNight) * step(1. - vM.z / 255., fract(seed * 23.7));
+    alb = mix(vec3(.05, .085, .078), alb, .1); rough = .08; float in1 = .72 + .28 * vnoise(vUv2 * 1.7 + seed * 40.);
+    float dim = vM.w > .5 ? .34 : 1.; emit = mix(vec3(1., .5, .13), vec3(1., .72, .36), fract(seed * 11.3)) * on * in1 * (.62 + .5 * fract(seed * 3.9)) * dim; glow = on * .55 * dim;
+  } else if (kind == 3) { rough = .06; alb = mix(alb, vec3(.06, .1, .09), .6); }
+  else if (kind == 7) {
+    float t = uTime * .6; vec2 q = vP.xz; vec2 g = vec2(vnoise(q * 1.1 + t) - vnoise(q * 1.1 - t * .8 + 5.), vnoise(q * 1.3 - t + 9.) - vnoise(q * 1.2 + t * .7)) * .16;
+    n = normalize(vec3(g.x, 1., g.y)); rough = .03; float caust = pow(1. - abs(vnoise(q * 1.7 + t) - vnoise(q * 1.9 - t)), 9.);
+    alb = mix(alb, alb * 1.7, caust * .5);
+  }
+
+  float o = open(vP, n) * ao, sh = shade(vP, n), nl = max(dot(n, uSun), 0.);
+  #ifdef LEAF
+    nl = clamp((dot(n, uSun) + .45) / 1.45, 0., 1.); sh = mix(sh, 1., .12);
+    float back = pow(max(dot(-v, uSun), 0.), 3.) * .7; alb = mix(alb, alb * vec3(1.5, 1.35, .6), back * sh);
+  #endif
+  float up = n.y * .5 + .5;
+  vec3 L = uSunCol * nl * sh + (mix(uSide, uSky, up) + uBounce * (1. - up) * 1.5) * o;
+  #ifdef INDOOR
+    // indoors the light has already been round the room once: warmer, fuller
+    L = uSunCol * nl * sh * 1.12 + (mix(uSide, uSky, up * .62) * vec3(1.62, 1.34, 1.02) + uBounce * .75) * (.42 + .58 * ao) * (1. - .55 * uNight) + vec3(1., .74, .42) * .62 * uNight * (.5 + .5 * ao);
+  #endif
+  // the glow of the low sun wraps round whatever faces it
+  L += uGlow * .16 * pow(max(dot(normalize(vec3(n.x, .001, n.z)), normalize(vec3(uSun.x, .001, uSun.z))), 0.), 1.5) * (1. - up * .5) * o * (1. - uNight);
+  #ifdef CITY
+    vec3 lamp = texture2D(uLamps, (vP.xz + n.xz * 1.2 - uMap.xy) * uMap.zw).rgb;
+    L += lamp * uNight * (3.4 * exp(-max(vP.y - 1., 0.) * .15)) * (.55 + .45 * max(n.y, 0.)) * ao;
+  #endif
+  vec3 col = alb * L;
+  if (rough < .9) {
+    // glass and water take the sky, and a glint of the sun
+    vec3 rf = reflect(-v, n); float fr = .05 + .95 * pow(1. - max(dot(n, v), 0.), 5.);
+    vec3 sky = mix(pow(uFog, vec3(2.2)), pow(uTop, vec3(2.2)), smoothstep(-.05, .6, rf.y)) * 1.25;
+    col += sky * fr * (1. - rough) * (.55 + .45 * o); col += uSunCol * pow(max(dot(rf, uSun), 0.), mix(900., 60., rough)) * sh * (1. - rough) * 1.6;
+  }
+  col += emit;
+  float f; vec3 out3 = tone(col); out3 = haze(out3, vP, vD, f);
+  gl_FragColor = vec4(out3, clamp(glow, 0., 1.) * (1. - f * .7));
+}`;
+
+let TIER = { block: 10, taps: 18 };
+export const setTier = t => { TIER = t; };
+// see-through things blend their colour but leave the glow channel alone
+const CLEAR = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
+export function plaster({ city = true, leaf = false, sway = false, step = false, tint = false, indoor = false, map = null, own = {}, side = FrontSide, ...rest } = {}) {
+  const defines = { BLOCK: TIER.block, TAPS: TIER.taps };
+  if (city) defines.CITY = ''; if (leaf) defines.LEAF = ''; if (sway) defines.SWAY = ''; if (step) defines.STEP = ''; if (tint) defines.TINT = ''; if (map) defines.MAP = ''; if (indoor) defines.INDOOR = '';
+  return new ShaderMaterial({ uniforms: { ...U, ...own, ...(map ? { uTex: { value: map } } : {}) }, vertexShader: VERT, fragmentShader: FRAG, defines, side: leaf ? DoubleSide : side, ...rest });
+}
+// clear glass: mostly what is behind it, the sky at a glance, a glint of the sun
+export const pane = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, ...CLEAR, side: DoubleSide, defines: { BLOCK: 1, TAPS: 1 },
+  fragmentShader: `${VARY}\n${COMMON}\nvoid main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float fr = pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n); float g = pow(max(dot(r, uSun), 0.), 260.); vec3 c = mix(uTop, uFog, .6); gl_FragColor = vec4(mix(c, vec3(1.), g), .1 + .5 * fr + g * .8); }` });
+// thin drawn lines, for what is planned and not yet built
+export const drawn = own => new ShaderMaterial({ uniforms: { ...U, ...own }, ...CLEAR, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying vec3 vP; uniform float uShow, uRise; uniform vec3 uInk; void main() { float k = smoothstep(uRise - 1., uRise + 5., vP.y); gl_FragColor = vec4(uInk, k * uShow); }' });
+// the same shapes seen from the sun (depth only) and from straight above (their height)
+export function depthOf(mat) {
+  const d = { ...mat.defines };
+  return new ShaderMaterial({ uniforms: mat.uniforms, vertexShader: VERT, defines: d, side: DoubleSide,
+    fragmentShader: `${d.STEP !== undefined ? 'varying float vS;' : ''} void main() { ${d.STEP !== undefined ? 'if (vS < 0.) discard;' : ''} gl_FragColor = vec4(1.); }` });
+}
+export function heightOf(mat) {
+  return new ShaderMaterial({ uniforms: mat.uniforms, vertexShader: VERT, defines: { ...mat.defines }, side: DoubleSide,
+    fragmentShader: `varying vec3 vP; ${mat.defines.STEP !== undefined ? 'varying float vS;' : ''} void main() { gl_FragColor = vec4(vP.y, vP.y, 0., 1.); }` });
+}

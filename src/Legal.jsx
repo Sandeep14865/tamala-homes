@@ -1,7 +1,8 @@
 // Privacy, terms, credits, and the page for an address that does not exist.
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Link, Words, Rise, Arrow } from './lib.jsx';
-import { Nav, Footer } from './components.jsx';
+import { Nav } from './nav.jsx';
+import { Footer } from './components.jsx';
 import { LEGAL, CREDITS } from './content.js';
 
 const LINKS = [['Projects', '/#projects'], ['Locations', '/#map'], ['Building', '/#build'], ['Amenities', '/#amenities']];

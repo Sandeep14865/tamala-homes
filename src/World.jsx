@@ -1,0 +1,78 @@
+// The model behind every page, and the loader in front of it. The canvas stays for the whole visit: going to a project
+// moves the camera there instead of loading a new picture. Where WebGL is missing, stills of the same shots stand in.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { stage, run } from './world/stage.js';
+import { clock } from './world/sun.js';
+import { muggu } from './world/muggu.js';
+import { webglOK } from './three/gl.js';
+import { BASE } from './lib.jsx';
+import TE from './telugu.json';
+
+export const useStage = pick => useSyncExternalStore(f => stage.on(f), () => pick(stage));
+
+// the curvy nine-dot muggu; `draw` from 0 to 1 is how much of it the hand has finished
+const WALL = (i, j, s) => (i === 4 && (s === 0 || s === 2) && j % 2 === 0) || (j === 4 && (s === 1 || s === 3) && i % 4 === 2);
+export const PLAZA = muggu(9, { wall: WALL }), SMALL = muggu(5);
+export function Muggu({ m = PLAZA, draw = 1, className, weight = 0.1, time }) {
+  return (
+    <svg className={`muggu ${className || ''}`} viewBox={m.box.join(' ')} aria-hidden="true">
+      {m.dots.map(([i, j], k) => <circle key={k} cx={i} cy={j} r=".1" style={{ opacity: draw > (k / m.dots.length) * 0.3 ? 1 : 0, transition: 'opacity .3s' }} />)}
+      {m.paths.map((d, k) => { const a = 0.12 + (k / m.paths.length) * 0.5; return <path key={k} d={d} pathLength="1" strokeWidth={weight} style={{ strokeDasharray: '1 1', strokeDashoffset: 1 - Math.min(1, Math.max(0, (draw - a) / 0.38)), transition: `stroke-dashoffset ${time || 0.5}s cubic-bezier(.4,0,.3,1)` }} />; })}
+    </svg>
+  );
+}
+export const Te = ({ w, className }) => <svg className={`te ${className || ''}`} viewBox={TE[w].box.join(' ')} role="img" aria-label={TE[w].text}><path d={TE[w].d} /></svg>;
+
+export function World() {
+  const ref = useRef(null), calm = useReducedMotion();
+  const state = useStage(s => s.state);
+  useEffect(() => {
+    stage.calm = !!calm; run();
+    const c = navigator.connection, save = c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''));
+    if (stage.state !== 'idle') return;
+    if (!webglOK() || save) { document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); return; }
+    stage.tell({ state: 'building' });
+    import('./world/boot.js').then(m => m.boot(ref.current)).then(() => { document.documentElement.dataset.world = 'on'; })
+      .catch(e => { console.error('[tamala] the model did not start:', e); document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); });
+  }, [calm]);
+  return <canvas className={`world is-${state}`} ref={ref} aria-hidden="true" />;
+}
+
+// Before dawn. A muggu is drawn at the doorstep while the model is built; when both are done the drawing turns out to be
+// on the ground of the model, the camera lifts off it, and the sun comes up.
+export function Loader({ onDone }) {
+  const progress = useStage(s => s.progress), state = useStage(s => s.state);
+  const [t, setT] = useState(0), calm = useReducedMotion(), ended = useRef(false);
+  const px = useMemo(() => Math.round(Math.min(innerWidth * 0.8, innerHeight * 0.6, 520)), []);
+  stage.mugguPx = px; stage.mugguY = 0.06;
+  useEffect(() => { let r; const a = performance.now(), f = () => { setT(Math.min(1, (performance.now() - a) / 1900)); r = requestAnimationFrame(f); }; r = requestAnimationFrame(f); return () => cancelAnimationFrame(r); }, []);
+  const ready = state === 'live' || state === 'none', draw = calm ? 1 : Math.min(t, 0.25 + 0.75 * (ready ? 1 : progress));
+  useEffect(() => {
+    if (ended.current || !ready || (draw < 1 && !calm)) return;
+    ended.current = true;
+    const go = setTimeout(() => { if (stage.engine) (calm || scrollY > 200 ? stage.engine.skip() : stage.engine.open()); onDone(); }, calm ? 0 : 420);
+    return () => clearTimeout(go);
+  }, [ready, draw, calm, onDone]);
+  useEffect(() => { const late = setTimeout(() => { if (!ended.current) { ended.current = true; stage.engine && stage.engine.skip(); onDone(); } }, 9000); return () => clearTimeout(late); }, [onDone]);
+  return (
+    <motion.div className="loader" aria-hidden="true" exit={{ opacity: 0 }} transition={{ duration: calm ? 0.3 : 1.1, ease: [0.4, 0, 0.6, 1] }}>
+      <div className="loader__draw" style={{ width: px, height: px }}><Muggu draw={draw} time={0.25} /></div>
+      <div className="loader__foot"><Te w="morning" /><span className="num">{clock(stage.day.rise - 0.62 * (1 - draw * 0.35))}</span></div>
+    </motion.div>
+  );
+}
+
+// without the model: one still per part of the day, crossfading as the page moves through it
+const STILLS = ['hero', 'dive', 'p0', 'p1', 'p2', 'build', 'flat', 'life', 'town', 'visit', 'foot'];
+export function Stills({ beats = STILLS }) {
+  const off = useStage(s => s.state) === 'none', [at, setAt] = useState(beats[0]);
+  useEffect(() => {
+    if (!off) return;
+    const f = () => { let b = beats[0]; for (const el of document.querySelectorAll('[data-beat]')) if (el.getBoundingClientRect().top < innerHeight * 0.5) b = el.dataset.beat; setAt(b); };
+    f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f);
+  }, [off, beats]);
+  if (!off) return null;
+  const k = innerWidth / innerHeight < 0.92 ? 't' : 'w';
+  return <div className="stills" aria-hidden="true"><AnimatePresence>{beats.includes(at) && <motion.img key={at} src={`${BASE}/media/day/${at}-${k}.webp`} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} />}</AnimatePresence></div>;
+}
