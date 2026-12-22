@@ -19,23 +19,28 @@ export async function boot(canvas) {
   let step = 0; const breathe = async () => { stage.tell({ progress: Math.min(0.96, ++step / 13) }); await new Promise(r => setTimeout(r)); };
   const M = await buildModel(E, { dense: tier === 'high' ? 1 : tier === 'mid' ? 0.62 : 0.45, stretch: tall ? 1.5 : 1, breathe });
   const fit = () => E.size(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
-  fit(); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(fit, 90); });
+  let fitted = ''; const fit0 = fit, sized = () => { const k = `${canvas.clientWidth}x${canvas.clientHeight}`; if (k !== fitted) { fitted = k; fit0(); } };
+  sized(); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(sized, 90); });
   M.slide(0); E.survey({ x0: -760, z0: -1040, size: 1720 + (tall ? 130 : 0) });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); });
 
-  let open = 0, opening = false, from = null, blend = 1, ask = null, px = 0, py = 0, hx = 0, hy = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0;
-  const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
-  const LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
+  let open = 0, opening = false, from = null, blend = 1, ask = null, px = 0, py = 0, hx = 0, hy = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null;
+  const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
+  const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
   function frame(p, hour, dt, time) {
+    // less motion: no flight. The picture fades, and the next view is simply there
+    if (stage.calm) { const k = `${stage.key}|${p.x.toFixed(1)}|${p.z.toFixed(1)}|${p.yaw.toFixed(1)}|${p.w.toFixed(1)}`; if (held && k !== held.k) { veil = Math.min(1, veil + dt / 0.2); if (veil < 1) { p = held.p; hour = held.hour; } else held = { k, p, hour }; } else { if (!held) held = { k, p, hour }; else { held.p = p; held.hour = hour; } veil = Math.max(0, veil - dt / 0.35); } }
     // a new page: glide from where the camera is to where the new page wants it
-    if (stage.key !== key) { if (key !== null && prev) { from = { ...prev }; blend = 0; } key = stage.key; }
+    if (stage.key !== key) { if (key !== null && prev) { from = { ...prev, also: { ...now2 } }; blend = 0; } key = stage.key; }
+    if (blend < 1 && !stage.calm) { const e = ease(Math.min(1, blend + dt / 1.9)); p = { ...p }; for (const k of ALSO) if (from.also[k] !== undefined) p[k] = mix(from.also[k], p[k], e); }
+    for (const k of ALSO) now2[k] = p[k];
     for (const k of LOOK) pose[k] = p[k]; pose.hour = hour;
     if (blend < 1) { blend = Math.min(1, blend + dt / (stage.calm ? 0.01 : 1.9)); const e = ease(blend); for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(from.w), Math.log(p.w), e) + Math.sin(e * Math.PI) * 0.35) : mix(from[k], p[k], e); let dh = hour - from.hour; pose.hour = from.hour + dh * e; }
     // the opening: straight above the muggu on the plaza, before dawn, then up and back until the name stands below
     if (opening) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 1.1 : 4.4));
     if (open < 1) {
-      const e = ease(open), size = stage.mugguPx || 400, W0 = (40 / size) * E.size2[0], a = { x: AT.plaza[0], y: 0, z: AT.plaza[1], yaw: 0, pitch: 89.4, w: W0, fov: p.fov, sx: 0, sy: -(stage.mugguY || 0), tilt: 0, near: 0.95, thick: 900, mist: 0.2 };
+      const e = ease(open), size = stage.mugguPx || 400, W0 = (40 / size) * E.size2[0], a = { x: AT.plaza[0], y: 0, z: AT.plaza[1], yaw: 0, pitch: 89.4, w: W0, h: 0, fov: p.fov, sx: 0, sy: -(stage.mugguY || 0), tilt: 0, near: 0.95, thick: 900, mist: 0.2 };
       for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(a.w), Math.log(pose.w), clamp(e * 1.02))) : mix(a[k], pose[k], k === 'pitch' ? ease(clamp((open - 0.12) / 0.88)) : e);
       pose.yaw -= Math.sin(e * Math.PI) * 21;
       pose.hour = mix(stage.day.rise - 0.62, pose.hour, clamp((open - 0.1) / 0.9) ** 1.25);
@@ -57,13 +62,13 @@ export async function boot(canvas) {
 
     /* camera: a thing to look at, a bearing, a height, and how much of the model fits across the screen */
     px += (stage.pointer[0] - px) * (1 - Math.exp(-dt / 0.5)); py += (stage.pointer[1] - py) * (1 - Math.exp(-dt / 0.5));
-    const [W, H] = E.size2, aspect = W / H, sway = stage.calm ? 0 : 1, yaw = (pose.yaw + px * 1.9 * sway) * rad, pitch = clamp(pose.pitch - py * 1.1 * sway, 2, 89.4) * rad, half = Math.tan((pose.fov * rad) / 2), d = Math.max(pose.w / (2 * half * aspect), stage.tall ? 0 : pose.w / 2.3 / (2 * half));
+    const [W, H] = E.size2, aspect = W / H, sway = stage.calm ? 0 : 1, yaw = (pose.yaw + px * 1.9 * sway) * rad, pitch = clamp(pose.pitch - py * 1.1 * sway, 2, 89.4) * rad, half = Math.tan((pose.fov * rad) / 2), d = Math.max(pose.w / (2 * half * aspect), stage.tall ? 0 : pose.w / 2.3 / (2 * half), pose.h / (2 * half));
     T.set(pose.x, pose.y, pose.z); cam.fov = pose.fov; cam.position.set(T.x + d * Math.cos(pitch) * Math.sin(yaw), T.y + d * Math.sin(pitch), T.z + d * Math.cos(pitch) * Math.cos(yaw)); cam.lookAt(T);
     cam.near = Math.max(0.4, d * 0.03); cam.far = 5200; cam.setViewOffset(W, H, -pose.sx * W, -pose.sy * H, W, H); cam.updateMatrixWorld();
     U.uHaze.value.set(d * pose.near, pose.thick, L.mist * pose.mist, 1);
 
     /* what moves in the model */
-    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; M.toCome.visible = p.rest > 0.01; M.inkB.uShow.value = p.rest * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
+    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; M.toCome.visible = p.rest > 0.01; { const b = p.build, up = clamp((b - 0.015) / 0.06), off = clamp((b - 0.8) / 0.07), y = -72 * (1 - up * up * (3 - 2 * up)) - 72 * off * off * (3 - 2 * off); M.lift.visible = y > -70; M.lift.position.y = y; } M.inkB.uShow.value = p.rest * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
     M.drawer.visible = M.flatCast.visible = p.out > 0.001 || p.near < 0.9; M.slide(p.out); if (!stage.calm) M.tick(time, dt);
     M.way.uWay.value = p.way; M.way.uFromP.value = stage.way.from; M.way.uPick.value = stage.way.pick; M.way.uGrow.value += ((p.way > 0.3 ? 1 : 0) - M.way.uGrow.value) * (1 - Math.exp(-dt / 0.6));
     if (stage.study.bhk !== shown.bhk) { shown.bhk = stage.study.bhk; M.makeFlat(shown.bhk); for (const k in M.flats) { const on = +k === shown.bhk; M.flats[k].group.visible = on; M.flats[k].twins.forEach(t => { t.visible = on; }); } }
@@ -74,10 +79,11 @@ export async function boot(canvas) {
 
     /* shadows: drawn again only when the sun, the view or the building has moved; every third frame for traffic */
     const study = p.study > 0.5; for (const c of E.casters.children) c.visible = study ? c === M.flatCast : c === M.flatCast ? M.flatCast.visible : c.userData.off !== true;
-    const R = study ? 11.5 : mix(p.r, Math.max(p.r, W / 6), 1 - Math.min(1, open * 1.6 + (opening ? 0 : 1) * 0) * 1); focus.copy(T); if (study) focus.y += 0.6;
+    const R = study ? 11.5 : p.r; focus.copy(T); if (study) focus.y += 0.6;
     if (open < 1) E.castShadow(focus, Math.max(60, pose.w * (stage.tall ? 0.95 : 0.62)));
     else if (sunNow.distanceToSquared(old) > 1e-8 || focus.distanceToSquared(focusOld) > 1e-4 || tick % 3 === 0 || frame.b !== p.build || frame.o !== p.out) { E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; }
     tick++;
+    E.fin.veil.value = stage.calm ? veil : 0; E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
     E.fin.tilt.value = pose.tilt; E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;
     E.draw();
     for (const f of labels) f();
@@ -89,7 +95,7 @@ export async function boot(canvas) {
   const api = {
     frame, E, M, U,
     open() { opening = true; stage.opened = true; },
-    skip() { opening = true; open = 1; stage.opened = true; },
+    skip() { opening = true; open = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1,
     // where a point of the model is on the screen, or null when it is behind the camera
     where([x, y, z]) { V.set(x, y, z).project(cam); return V.z > 1 ? null : [(V.x * 0.5 + 0.5) * E.size2[0], (-V.y * 0.5 + 0.5) * E.size2[1], V.z]; },
     label(f) { labels.add(f); return () => labels.delete(f); },

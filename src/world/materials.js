@@ -12,7 +12,7 @@ export const U = {
   uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) },
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
   uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },
-  uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
+  uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
 };
 
 const VARY = /* glsl */`
@@ -58,7 +58,7 @@ void main() {
 
 export const COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uSky, uSide, uBounce, uFog, uGlow, uTop; uniform vec4 uHaze; uniform float uNight, uTime, uExpo;
-uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform vec4 uMap; uniform float uJit;
+uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform vec4 uMap; uniform float uJit, uCloud;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
@@ -158,6 +158,8 @@ void main() {
   }
 
   float o = open(vP, n) * ao, sh = shade(vP, n), nl = max(dot(n, uSun), 0.);
+  // shadows of small clouds crossing the town
+  if (uCloud > .01) sh *= 1. - uCloud * smoothstep(.52, .74, vnoise(vP.xz * .0052 + vec2(uTime * .012, uTime * .006)) * .7 + vnoise(vP.xz * .015 + vec2(uTime * .02, 3.)) * .3);
   #ifdef LEAF
     nl = clamp((dot(n, uSun) + .45) / 1.45, 0., 1.); sh = mix(sh, 1., .12);
     float back = pow(max(dot(-v, uSun), 0.), 3.) * .7; alb = mix(alb, alb * vec3(1.5, 1.35, .6), back * sh);

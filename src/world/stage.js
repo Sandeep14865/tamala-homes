@@ -13,6 +13,7 @@ export const stage = {
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
   out: { hour: 7, night: 0 }, engine: null, opened: false,
 };
+if (import.meta.env.DEV) window.__stage = stage;   // for the scripts that photograph and test the page
 const num = v => { if (typeof v !== 'string') return v; const k = v[0], d = stage.day; return (k === 'r' ? d.rise : k === 'n' ? d.noon : d.set) + (parseFloat(v.slice(1)) || 0); };
 
 /* ---------- curves ---------- */
@@ -31,12 +32,13 @@ function curve(x, v) {
 
 /* ---------- the script ---------- */
 // what every value is until a shot says otherwise
-const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, hand: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0 };
+const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, hand: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5 };
 const KEYS = Object.keys(REST);
-let script = null, curves = null, marks = [], walls = [];
+let script = null, curves = null, marks = [], walls = [], drift = null, watch = null;
 export function direct(make, key) { script = make; stage.key = key; curves = null; measure(); }
 export function measure() {
   if (!script) return;
+  const before = curves && Y !== null && !stage.calm ? sample(Y) : null;
   const W = innerWidth, H = innerHeight; stage.tall = W / H < 0.92;
   const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], docH = document.documentElement.scrollHeight - H; marks = [];
   for (const s of shots) {
@@ -44,12 +46,17 @@ export function measure() {
     const r = el.getBoundingClientRect(), top = r.top + scrollY, y = Math.min(docH, Math.max(0, s.from === 'enter' ? top - H + s.t * r.height : top + s.t * Math.max(0, r.height - H)));
     for (const k of KEYS) if (s[k] !== undefined) last[k] = s[k];
     if (stage.tall && s.p) for (const k of KEYS) if (s.p[k] !== undefined) last[k] = s.p[k];
+    // on a phone a card takes the lower part of the screen: the subject is centred in what is left above it, and made smaller if it must be.
+    // fit: the card, the subject's height over the screen's width, and how far its middle stands from the point looked at
+    if (stage.tall && s.p && s.p.fit) { const [sel, need, off] = s.p.fit, c = document.querySelector(sel); if (c) { watch && watch.observe(c); const free = Math.max(120, H - c.offsetHeight - 78), k = Math.max(1, (need * W * 1.04) / free); last.w *= k; last.sy = (66 + free / 2 - (off * W) / k) / H - 0.5; } }
     x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...last, w: Math.log(last.w), hour: num(last.hour), r: last.r || last.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]);
   }
   // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
   walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
   if (!x.length) return;
   curves = Object.fromEntries(KEYS.map(k => [k, curve(x, rows.map(r => r[k]))])); stage.holds = x;
+  // the same page laid out anew (a font arrived, a card grew, the window changed): glide to the new framing, never jump
+  if (before) { const after = sample(Y); drift = {}; for (const k of KEYS) drift[k] = k === 'w' ? Math.log(before.w / after.w) : before[k] - after[k]; }
 }
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
@@ -72,7 +79,10 @@ function loop(t) {
   // on the first screen the page's own button is right there, so the one in the bar steps aside
   const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
   if (!curves) return;
-  const p = sample(Y); stage.view = p;
+  let at = Y;
+  if (stage.calm && stage.holds) { let best = 0; stage.holds.forEach((h, i) => { if (Math.abs(h - Y) < Math.abs(stage.holds[best] - Y)) best = i; }); at = stage.holds[best]; }
+  const p = sample(at); stage.view = p;
+  if (drift) { const f = Math.exp(-dt / 0.22); let any = 0; for (const k of KEYS) { drift[k] *= f; any = Math.max(any, Math.abs(drift[k])); if (k === 'w') p.w *= Math.exp(drift.w); else p[k] += drift[k]; } if (any < 1e-3 || stage.calm) drift = null; }
   let hour = p.hour; if (p.study > 0.02 && stage.study.hour !== null) hour += (stage.study.hour - hour) * Math.min(1, p.study * 1.4);
   const hidden = walls.some(w => w[0] <= y - 2 && w[1] >= y + innerHeight + 2);
   if (stage.engine && (!hidden || !stage.opened)) hour = stage.engine.frame(p, hour, dt, t / 1000);
@@ -82,7 +92,10 @@ function loop(t) {
 export function run() {
   if (raf) return; raf = requestAnimationFrame(loop);
   let tm = 0; const again = () => { clearTimeout(tm); tm = setTimeout(measure, 120); };
-  addEventListener('resize', again); new ResizeObserver(again).observe(document.body);
+  let W = innerWidth, H = innerHeight; const touch = matchMedia('(pointer: coarse)').matches;
+  // a phone's address bar comes and goes as you scroll: only a real change of size counts
+  addEventListener('resize', () => { if (touch && innerWidth === W && Math.abs(innerHeight - H) < 170) return; W = innerWidth; H = innerHeight; again(); }); watch = new ResizeObserver(again); watch.observe(document.body);
+  let was = stage.state; stage.on(() => { if (stage.state !== was) { was = stage.state; again(); } });
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { stage.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1]; stage.seen = performance.now(); } }, { passive: true });
   document.fonts?.ready.then(measure);
 }

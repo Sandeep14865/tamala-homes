@@ -28,6 +28,8 @@ export function Show({ from = 0, to = 1, rise = 44, as = 'div', edge = 0.045, cl
   const onFocus = () => { if (opacity.get() > 0.5 || !ref.current) return; const r = ref.current.getBoundingClientRect(); setTimeout(() => scrollToY(r.top + scrollY + (r.height - innerHeight) * ((Math.max(0, from) + Math.min(1, to)) / 2)), 0); };
   return <M className={className} style={{ opacity, y, pointerEvents }} onFocus={onFocus} {...rest}>{children}</M>;
 }
+// the haze that words stand in: it gathers once a scene has settled and thins again before it goes, so it never has an edge
+export const Mist = ({ side = 'side', from = 0.065, to = 0.935 }) => <Show from={from} to={to} rise={0} edge={0.06} className={`mist${side}`} aria-hidden="true" />;
 // which step of a scene is on
 export function useStep(n, from = 0, to = 1) {
   const { p } = useBeat(), [i, set] = useState(0);

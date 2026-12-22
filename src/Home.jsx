@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AnimatePresence, motion, useTransform, useMotionValueEvent } from 'framer-motion';
 import { Link, BASE, Arrow, EASE, srcSet, useNear, useReady } from './lib.jsx';
 import { Nav } from './nav.jsx';
-import { Beat, Show, useBeat, useStep } from './beats.jsx';
+import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps } from './components.jsx';
 import { SunTool, Rooms } from './suntool.jsx';
 import { useStage } from './World.jsx';
@@ -61,8 +61,8 @@ function ProjectScene({ k, i }) {
   const p = PAGES[k], fact = n => (p.facts.find(f => f[0] === n) || [, ''])[1];
   return (
     <Beat id={`p${i}`} name={i ? `project-${k}` : 'projects'} h={i ? 2.1 : 2.4} stop={0.22} className="beat--side" label={`p-${k}`}>
-      <div className="mistside" aria-hidden="true" />
-      {i === 0 && <Show from={0} to={0} edge={0.07} className="skytext skytext--intro"><h2>Three projects.<br />One ready, one rising, one about to open.</h2></Show>}
+      <Mist from={i ? 0.07 : 0.13} />
+      {i === 0 && <Show from={0} to={0} edge={0.07} className="skytext skytext--intro"><h2>Three projects.<br />{['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>}
       <Show from={i ? 0.08 : 0.16} to={0.92} className="side wrap">
         <p className={`state state--${i}`}>{p.status}</p>
         <h3 id={`p-${k}`} className="name stretch">{p.short}</h3>
@@ -81,7 +81,7 @@ function ProjectScene({ k, i }) {
 function Steps() {
   const i = useStep(4, 0.06, 0.96), { p } = useBeat(), grow = useTransform(() => Math.min(1, Math.max(0, (p.get() - 0.04) / 0.94)));
   return (
-    <div className="side wrap build">
+    <Show from={0.02} to={0.955} className="side wrap build">
       <h2 id="build-h">Four stages from booking to keys</h2>
       <div className="steps">
         <span className="steps__line" aria-hidden="true"><motion.i style={{ scaleY: grow }} /></span>
@@ -92,16 +92,16 @@ function Steps() {
           </li>
         ))}</ol>
       </div>
-    </div>
+    </Show>
   );
 }
-const Build = () => <Beat id="build" name="build" h={3.6} stop={0.08} className="beat--side" label="build-h"><div className="mistside" aria-hidden="true" /><Steps /></Beat>;
+const Build = () => <Beat id="build" name="build" h={3.6} stop={0.08} className="beat--side" label="build-h"><Mist /><Steps /></Beat>;
 
 /* ---------- afternoon: a flat slides out of the tower, and the sun can be moved ---------- */
 function Flat() {
   return (
     <Beat id="flat" name="flats" h={3.4} stop={0.46} className="beat--side beat--flat" label="flat-h">
-      <Show from={0.02} to={0.27} rise={0} className="mistside" aria-hidden="true" />
+      <Mist to={0.26} />
       <Show from={0.03} to={0.27} className="side wrap"><h2 className="lift">One flat, taken out of the tower</h2></Show>
       <Rooms />
       <Show from={0.4} to={0.88} rise={30} className="tool"><SunTool head="Watch the sun cross your flat" id="flat-h" /></Show>
@@ -113,10 +113,10 @@ function Flat() {
 function Life() {
   return (
     <Beat id="life" name="amenities" h={3.5} stop={0.1} className="beat--life" label="life-h">
-      <div className="mistfoot" aria-hidden="true" />
+      <Mist side="foot" />
       <h2 id="life-h" className="sr-only">Amenities: pool, clubhouse, pavilion and play area</h2>
       {AMENITIES.map((m, i) => (
-        <Show key={m[0]} from={[0.06, 0.345, 0.6, 0.855][i]} to={[0.255, 0.53, 0.785, 1][i]} edge={0.035} className="life wrap">
+        <Show key={m[0]} from={[0.06, 0.345, 0.6, 0.855][i]} to={[0.255, 0.53, 0.785, 0.95][i]} edge={0.035} className="life wrap">
           <div><h3>{m[0]}</h3><p>{m[1]}</p></div>
           <Photo src={m[2]} alt={m[3]} sizes="(max-width: 700px) 40vw, 300px" tilt={i % 2 ? 2 : -2.4} />
         </Show>
@@ -130,10 +130,19 @@ const PIN = ['station', 'hospital', 'brodipet', 'ring', 'nh16'];
 const PLACE = { arundelpet: [AT.arundelpet[0] + 4, 34, AT.arundelpet[1]], 'amaravati-road': [AT.amaravati[0], 44, AT.amaravati[1]], gorantla: [-16, 56, -716] };
 function Pins({ sel, to }) {
   const refs = useRef({}), live = useStage(s => s.state) === 'live', { p } = useBeat();
-  useEffect(() => { if (!live) return; return stage.engine.label(() => {
-    const v = p.get(), on = v > 0.2 && v < 1 ? Math.min(1, (v - 0.2) * 9) : 0;
-    for (const k in refs.current) { const el = refs.current[k]; if (!el) continue; if (!on) { el.style.opacity = 0; continue; } const a = PLACE[k] || [AT[k][0], 12, AT[k][1]], q = stage.engine.where(a); el.style.opacity = q ? on : 0; if (q) { el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; el.classList.toggle('is-left', q[0] > innerWidth * (innerWidth < 700 ? 0.56 : 0.86)); } }
-  }); }, [live, p]);
+  // each name stands to the right of its place, or to the left where it would run off the screen; a place the card covers is left out
+  useEffect(() => { if (!live) return; let wide = {}, card = null, seen = 0; const again = () => { wide = {}; seen = 0; }; addEventListener('resize', again);
+    const off = stage.engine.label(() => {
+      const v = p.get(), on = v > 0.2 && v < 1 ? Math.min(1, (v - 0.2) * 9) : 0;
+      if (on && !seen++) { const c = document.querySelector('.town__card'); card = c && innerWidth > innerHeight * 0.92 && innerWidth > 860 ? c.getBoundingClientRect().right : 0; }
+      for (const k in refs.current) {
+        const el = refs.current[k]; if (!el) continue; if (!on) { el.style.opacity = 0; continue; }
+        const a = PLACE[k] || [AT[k][0], 12, AT[k][1]], q = stage.engine.where(a), hid = !q || q[0] < card + 8; el.style.opacity = hid ? 0 : on; if (!q) continue;
+        el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; wide[k] = wide[k] || el.firstChild.offsetWidth; el.classList.toggle('is-left', q[0] + wide[k] + 22 > innerWidth && q[0] - wide[k] - 22 > card);
+      }
+    });
+    return () => { off(); removeEventListener('resize', again); };
+  }, [live, p, sel]);
   return <div className="pins" aria-hidden="true">{ORDER.map(k => <span key={k} className={`pin pin--home${sel === k ? ' is-on' : ''}`} ref={el => { refs.current[k] = el; }}><b>{PAGES[k].short}</b></span>)}
     {MAP.landmarks.map((l, i) => <span key={l.name} className={`pin${to === i ? ' is-on' : to >= 0 ? ' is-off' : ''}`} ref={el => { refs.current[PIN[i]] = el; }}><b>{l.name}<em className="num">{l.min[sel]} min</em></b></span>)}</div>;
 }
@@ -157,10 +166,10 @@ function Town() {
             <ul className="rows">{MAP.landmarks.map((l, i) => <li key={l.name} className={to === i ? 'is-on' : undefined}><button type="button" className="rows__btn" aria-pressed={to === i} onClick={() => setTo(t => (t === i ? -1 : i))}><span>{l.name}</span><span className="num">{l.min[sel]} min</span></button></li>)}</ul>
           </div>
           <p className="town__links"><button type="button" className="link" aria-expanded={map} onClick={() => setMap(m => !m)}>{map ? 'Close the street map' : 'Open the street map'}</button><a className="link" href={dest ? `https://www.google.com/maps/dir/?api=1&origin=${enc(from)}&destination=${enc(inGuntur(dest.name))}` : gmaps(from)} target="_blank" rel="noopener">Google Maps<Arrow /></a></p>
+          <p className="town__note">The town here is a model, not a survey. Times are for a weekday morning.</p>
         </div>
         <AnimatePresence>{map && <motion.div className="slab town__map" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.4, ease: EASE }}><iframe key={src} src={src} title={dest ? `Google map: the way from ${p.short} to ${dest.name}` : `Google map of ${p.place}, Guntur`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></motion.div>}</AnimatePresence>
       </Show>
-      <p className="town__note">A model of the town, not a survey. Drive times are for a weekday morning.</p>
     </>
   );
 }

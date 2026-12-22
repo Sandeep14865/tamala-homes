@@ -61,7 +61,8 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   await breathe();
   garden(g, { x: POOL[0], z: POOL[1], when: p => ({ deck: 0.78, water: 0.82, things: 0.86, people: 0.93 }[p]), trees: city.trees, palms: city.palms });
   g.step(0.76, -1).at(0, 0).ink('#e2dccd'); for (const [x0, z0, x1, z1] of [[-116, -680, 52, -675.5], [-92, -752, -88, -600], [44, -752, 48, -600], [-92, -622, 48, -618], [-22, -676, -18, -662], [-68, -700, -64, -676], [-18, -708, -14, -676], [32, -696, 36, -676]]) g.box(x0, 0.28, z0, x1, 0.36, z1);
-  for (let i = 0; i < 26; i++) { const a = [[-86, -640], [-60, -608], [-10, -610], [30, -612], [38, -640], [-84, -664], [12, -690], [-40, -692]][i % 8], w = 4 + rnd() * 6; g.at(a[0] + (rnd() - 0.5) * 12, a[1] + (rnd() - 0.5) * 8, rnd() * 0.6).ink('#4f7f58').box(-w / 2, 0.28, -0.6, w / 2, 1.05, 0.6); }
+  // clipped hedges along the paths, with gaps to walk through
+  for (const [x0, z0, x1, z1] of [[-88, -680, 44, -675.5], [-88, -622, 44, -618], [-92, -752, -88, -600], [44, -752, 48, -600]]) { const flat = x1 - x0 > z1 - z0, L = flat ? x1 - x0 : z1 - z0; for (const s of [-1, 1]) for (let q = 3; q < L - 9; q += 9.5) { if (rnd() < 0.34) continue; const u = flat ? x0 + q : (s < 0 ? x0 : x1) + s * 1.3, w = flat ? (s < 0 ? z0 : z1) + s * 1.3 : z0 + q; g.at(0, 0).ink(rnd() < 0.5 ? '#4f7f58' : '#5a8a60'); flat ? g.box(u, 0.28, w - 0.5, u + 7, 1.15, w + 0.5) : g.box(u - 0.5, 0.28, w, u + 0.5, 1.15, w + 7); } }
   for (let i = 0; i < 90; i++) { const c = ['#e0a526', '#f3ead2', '#d9705a', '#e7c46a'][i % 4], q = i % 9, x = -88 + (q % 3) * 58 + rnd() * 12, z = -606 - Math.floor(q / 3) * 32 - rnd() * 7; g.at(x, z).ink(c).ball(0, 0.5, 0, 0.34 + rnd() * 0.2, { seg: 5, rings: 3 }); }
   g.at(0, 0).ink('#b7b1a2'); g.box(-114, 0.28, -600, -94, 0.34, -752 + 40); for (let i = 0; i < 22; i++) if (rnd() < 0.75) { g.ink(['#f3f0e8', '#c9cdcd', '#8c3f38', '#3d5568', '#e9e2d2'][i % 5]).box(-112, 0.55, -604 - i * 4.6, -107.8, 1.2, -605.8 - i * 4.6).ink('#2b3532').box(-111.2, 1.2, -604.1 - i * 4.6, -109, 1.72, -605.7 - i * 4.6); }
   for (let i = 0; i < 120; i++) { const e = i % 4, t = rnd() * 2 - 1, d = 0.86 + rnd() * 0.1, x = e < 2 ? t : (e === 2 ? -d : d), z = e < 2 ? (e ? -d : d) : t; if (Math.abs(z) < 0.1 && x < 0) continue; (rnd() < 0.2 ? city.palms : city.trees).push([cx + x * 88, 0.3, cz + z * 80, 0.6 + rnd() * 0.6, rnd()]); }
@@ -69,6 +70,9 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const site = E.add(new Mesh(g.geometry(true), rise), { depth: dR, height: hR });
   const lg = new BufferGeometry(); lg.setAttribute('position', new BufferAttribute(new Float32Array(lines), 3));
   const ink = { uShow: { value: 1 }, uRise: { value: 0 }, uInk: { value: new Vector3(0.06, 0.14, 0.11) } }, draft = new LineSegments(lg, drawn(ink)); draft.frustumCulled = false; draft.renderOrder = 3; E.scene.add(draft);
+  // two cranes that come with the work and leave with it
+  const lift = new Group(), jibs = []; E.scene.add(lift);
+  for (const [x, z, h, a] of [[-41, -738, 62, 0.5], [9, -736, 66, 2.4]]) { const mast = new Mesher(5000), top2 = new Mesher(6000); mast.at(0, 0); crane(mast, top2, h); const g1 = new Mesh(mast.geometry(), wall), g2 = new Mesh(top2.geometry(), wall); g2.position.y = h + 1; g2.rotation.y = a; const c = new Group(); c.position.set(x, 0, z); c.add(g1, g2); lift.add(c); jibs.push(g2); for (const m of [g1, g2]) { const t = new Mesh(m.geometry, dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; t.matrixWorld = m.matrixWorld; t.frustumCulled = false; E.casters.add(t); } }
   await breathe();
 
   /* ---- the flat that slides out like a drawer, and the two panels that let it through ---- */
@@ -172,11 +176,11 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const PINS = { station: AT.station, hospital: AT.hospital, brodipet: AT.brodipet, ring: AT.ring, nh16: AT.nh16 };
 
   return {
-    city, nameMesh, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
+    city, nameMesh, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t), f = flats[3]; drawer.position.set(tx - TW / 2 + f.size.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - f.size.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
     tick(time, dt) {
-      jib.rotation.y = 0.7 + Math.sin(time * 0.07) * 1.1;
+      jib.rotation.y = 0.7 + Math.sin(time * 0.07) * 1.1; jibs[0].rotation.y = 0.4 + Math.sin(time * 0.09) * 1.3; jibs[1].rotation.y = 2.6 + Math.sin(time * 0.08 + 2) * 1.2;
       train.position.x = 760 - ((time * 17 + 520) % 1900);
       for (const c of fleet) {
         const r = c.path; c.u += (c.v * dt * c.dir) / r.len; if (c.u > 1) c.u -= 1; if (c.u < 0) c.u += 1;

@@ -7,9 +7,9 @@ import { AT } from './world/places.js';
 export const home = tall => {
   const L = AT.letters[1], P = AT.plaza[1];
   return [
-    { beat: 'hero', t: 0, x: 4, y: 0, z: L + 6, yaw: 0, pitch: 57, w: 640, sy: -0.062, hour: 'r2.35', hand: 1, r: 330, tilt: 0.45, mist: 0.35, birds: 1, p: { fov: 44, w: 480, pitch: 63, sy: -0.09, r: 400 } },
-    { beat: 'hero', t: 0.62, w: 600, pitch: 54, p: { w: 465, pitch: 61 } },
-    { beat: 'dive', t: 0.02, x: 16, z: P - 26, pitch: 31, w: 270, sy: 0, hand: 0, hour: 'r2.6', r: 240, tilt: 0.7, p: { w: 210, pitch: 33, sy: 0.1 } },
+    { beat: 'hero', t: 0, x: 4, y: 0, z: L + 6, yaw: 0, pitch: 57, w: 640, h: 402, sy: -0.062, hour: 'r2.35', hand: 1, r: 330, tilt: 0.45, mist: 0.35, birds: 1, p: { fov: 44, w: 480, h: 640, pitch: 63, sy: -0.165, r: 400 } },
+    { beat: 'hero', t: 0.62, w: 600, h: 370, pitch: 54, p: { w: 465, pitch: 61 } },
+    { beat: 'dive', t: 0.02, h: 0, x: 16, z: P - 26, pitch: 31, w: 270, sy: 0, hand: 0, hour: 'r2.6', r: 240, tilt: 0.7, p: { w: 210, pitch: 33, sy: 0.1 } },
     { beat: 'dive', t: 0.3, x: 16, y: 11, z: P - 96, pitch: 10, w: 118, sy: 0.16, hour: 'r2.75', r: 150, thick: 520, near: 1.1, p: { w: 74, pitch: 11, sy: 0.17 } },
     { beat: 'dive', t: 0.62, x: 10, y: 14, z: 128, yaw: -5, pitch: 9, w: 116, sy: 0.18, hour: 'r2.95', p: { w: 74, sy: 0.18 } },
     { beat: 'dive', t: 0.98, x: 6, y: 17, z: 64, yaw: -16, pitch: 10, w: 128, sy: 0.14, hour: 'r3.15', birds: 0, p: { w: 84 } },
@@ -26,24 +26,24 @@ export const home = tall => {
     { beat: 'build', t: 0.98, yaw: 24, pitch: 13, w: 204, build: 1, hour: 's-2.9', p: { w: 130 } },
     { beat: 'flat', t: 0.04, x: -70, y: 24, z: -712, yaw: -20, pitch: 22, w: 92, sx: 0.12, out: 0, hour: 's-2.6', r: 60, p: { w: 60, sx: 0, sy: -0.12 } },
     { beat: 'flat', t: 0.22, x: -84, y: 25, z: -710, yaw: -18, pitch: 38, w: 50, sx: 0.17, out: 0.55, hour: 's-2.4', r: 34, tilt: 0.3, p: { w: 34, sx: 0 } },
-    { beat: 'flat', t: 0.4, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, hour: 's-2.3', p: { w: 15.6, sx: 0, sy: -0.2, pitch: 68, yaw: 0 } },
+    { beat: 'flat', t: 0.4, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 29.6, sx: 0.165, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, hour: 's-2.3', p: { w: 16.8, sx: -0.008, pitch: 68, yaw: 0, fit: ['.tool', 0.63, -0.062] } },
     { beat: 'flat', t: 0.84, hour: 's-2.1' },
     { beat: 'flat', t: 1, x: -78, y: 20, z: -704, yaw: -20, pitch: 34, w: 64, sx: 0.1, sy: 0, study: 0, r: 60, tilt: 0.4, out: 0.82, hour: 's-1.8', p: { w: 46, sx: 0, sy: 0, yaw: -20, pitch: 34 } },
     { beat: 'life', t: 0.1, x: -20, y: 1.5, z: -651, yaw: 17, pitch: 17, w: 58, sx: 0.12, sy: 0.02, out: 0, kites: 1, hour: 's-1.5', r: 60, tilt: 0.7, thick: 420, p: { w: 34, sx: 0, sy: -0.14 } },
     { beat: 'life', t: 0.24, yaw: 22, w: 54 },
     { beat: 'life', t: 0.38, x: -52, y: 3, z: -655, yaw: 58, pitch: 11, w: 46, hour: 's-1.2', p: { w: 32 } },
     { beat: 'life', t: 0.52, yaw: 63, w: 44 },
-    { beat: 'life', t: 0.64, x: 4, y: 2.4, z: -652, yaw: -38, pitch: 6.5, w: 34, hour: 's-0.9', p: { w: 22 } },
-    { beat: 'life', t: 0.77, yaw: -44, w: 33 },
-    { beat: 'life', t: 0.9, x: -8, y: 1.4, z: -630, yaw: -12, pitch: 20, w: 34, hour: 's-0.6', p: { w: 23 } },
-    { beat: 'life', t: 1, yaw: -6, w: 36, hour: 's-0.45', kites: 1 },
-    { beat: 'town', t: 0.14, x: 30, y: 0, z: -214, yaw: 6, pitch: 47, w: 1210, sx: 0.17, sy: 0.03, kites: 0, way: 0, hour: 's0.2', r: 640, tilt: 0.55, thick: 900, near: 0.9, p: { w: 800, sx: 0, sy: -0.215, pitch: 58, x: 24, z: -190 } },
+    { beat: 'life', t: 0.64, x: 4, y: 2.4, z: -652, yaw: -38, pitch: 6.5, w: 34, hour: 's-0.9', p: { w: 24, yaw: -75, pitch: 10 } },
+    { beat: 'life', t: 0.77, yaw: -44, w: 33, p: { w: 24, yaw: -80 } },
+    { beat: 'life', t: 0.9, x: -8, y: 1.4, z: -630, yaw: -12, pitch: 20, w: 34, hour: 's-0.6', p: { w: 23, yaw: 26 } },
+    { beat: 'life', t: 1, yaw: -6, w: 36, hour: 's-0.45', kites: 1, p: { w: 24, yaw: 31 } },
+    { beat: 'town', t: 0.14, x: 30, y: 0, z: -214, yaw: 6, pitch: 47, w: 1290, sx: 0.17, sy: 0.09, kites: 0, way: 0, hour: 's0.2', r: 640, tilt: 0.55, thick: 900, near: 0.9, p: { w: 840, sx: 0, pitch: 58, x: 24, z: -190, fit: ['.town__card', 0.77, -0.11] } },
     { beat: 'town', t: 0.3, yaw: 4, pitch: 52, way: 1, hour: 's0.62' },
     { beat: 'town', t: 0.94, yaw: -4, pitch: 54, hour: 's0.95' },
     { beat: 'visit', t: 0.1, x: -16, y: 24, z: -716, yaw: 24, pitch: 7, w: 112, sx: 0.2, sy: 0, way: 0, hour: 's1.5', r: 110, thick: 620, near: 1, p: { w: 74, sx: 0, sy: -0.17, pitch: 9 } },
     { beat: 'visit', t: 1, yaw: 13, w: 104, hour: 's2' },
-    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44 } },
-    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62, sy: 0.1 } },
+    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, h: 430, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44 } },
+    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400, sy: 0.07, p: { w: 480, pitch: 62, sy: 0.1 } },
   ];
 };
 
@@ -61,15 +61,15 @@ export const project = key => tall => {
     { beat: 'phero', t: 1, ...H.b, p: { w: q(H.b.w), pitch: H.b.pitch + 3 } },
     { beat: 'site', t: 0, x: 66, y: 21, z: -334, yaw: -20, pitch: 13, w: 150, sx: 0.18, sy: 0, r: 110, tilt: 0.6, hour: 'n0.8', p: { w: 98, sx: 0, sy: -0.22, yaw: -20, pitch: 15 } },
     { beat: 'site', t: 1, yaw: -4, hour: 'n1.6' },
-    { beat: 'plan', t: 0, rest: 0, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, fov: 32, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, build: 1, lines: 0, kites: 0, hour: 's-2.2', p: { w: 15.6, sx: 0, sy: -0.27, pitch: 68, yaw: 0 } },
+    { beat: 'plan', t: 0, rest: 0, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, fov: 32, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, build: 1, lines: 0, kites: 0, hour: 's-2.2', p: { w: 16.8, sx: -0.008, pitch: 68, yaw: 0, fit: ['.tool:has(.planfacts)', 0.63, -0.062] } },
     { beat: 'plan', t: 1, hour: 's-2' },
     { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, build: 1, lines: 0, study: 0, out: 0, hour: 's0.7', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: q(H.night.w) * 1.08, sx: 0, sy: -0.24, pitch: 9, yaw: -34 } },
     { beat: 'avail', t: 1, yaw: -26, hour: 's1', p: { yaw: -26 } },
     { beat: 'visit', t: 0, rest: 0, x: -16, y: 24, z: -716, yaw: 24, pitch: 7, w: 112, fov: 32, sx: 0.2, sy: 0, study: 0, out: 0, avail: 0, orbit: 0, build: 1, r: 110, tilt: 0.6, hour: 's1.5', p: { w: 74, sx: 0, sy: -0.17, pitch: 9, yaw: 24 } },
     { beat: 'visit', t: 1, yaw: 13, w: 104, hour: 's2' },
-    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44, yaw: -8 } },
-    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62, sy: 0.1, yaw: 0 } },
+    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, h: 430, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 500, pitch: 58, sy: 0.12, fov: 44, yaw: -8 } },
+    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400, sy: 0.07, p: { w: 480, pitch: 62, sy: 0.1, yaw: 0 } },
   ];
 };
 // the plain pages stand in front of the sleeping town
-export const quiet = () => [{ beat: 'doc', t: 0, x: 30, y: 0, z: -40, yaw: 12, pitch: 30, w: 620, hour: 's-1', tilt: 0.8, thick: 500, near: 0.6, r: 420 }, { beat: 'foot', from: 'enter', t: 0.6, x: 4, z: AT.letters[1] + 6, yaw: -8, pitch: 48, w: 660, sy: 0.12, hour: 's3', near: 0.95, thick: 700, r: 330, tilt: 0.45, p: { w: 500, pitch: 58, fov: 44 } }, { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, sy: 0.1, p: { w: 480, pitch: 62 } }];
+export const quiet = () => [{ beat: 'doc', t: 0, x: 30, y: 0, z: -40, yaw: 12, pitch: 30, w: 620, hour: 's-1', tilt: 0.8, thick: 500, near: 0.6, r: 420 }, { beat: 'foot', from: 'enter', t: 0.6, x: 4, z: AT.letters[1] + 6, yaw: -8, pitch: 48, w: 660, sy: 0.12, hour: 's3', near: 0.95, thick: 700, r: 330, tilt: 0.45, p: { w: 500, pitch: 58, fov: 44 } }, { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400, sy: 0.07, p: { w: 480, pitch: 62 } }];

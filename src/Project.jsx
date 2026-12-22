@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, srcSet, useNear, useFocusTrap, Counter } from './lib.jsx';
 import { Nav } from './nav.jsx';
-import { Beat, Show } from './beats.jsx';
+import { Beat, Show, Mist } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps, wa } from './components.jsx';
 import { SunTool, Rooms } from './suntool.jsx';
 import { useStage } from './World.jsx';
@@ -142,7 +142,7 @@ export default function Project({ page }) {
       <Nav links={LINKS} />
       <main id="main">
         <Beat id="phero" h={1.45} className="beat--side" label="p-h">
-          <div className="mistside" aria-hidden="true" />
+          <Mist from={0} to={0.8} />
           <Show from={0} to={0.8} className="side wrap">
             <p className={`state state--${i}`}>{page.status}</p>
             <h1 id="p-h" className={`name stretch${page.short.length > 11 ? ' name--long' : ''}`}><span className="sr-only">Tamala </span>{page.short}</h1>
@@ -161,8 +161,8 @@ export default function Project({ page }) {
         </Wall>
         {page.progress && (
           <Beat id="site" name="progress" h={1.9} stop={0.3} className="beat--side" label="progress-h">
-            <div className="mistside" aria-hidden="true" />
-            <Show from={0.04} to={1} className="side wrap progress">
+            <Mist />
+            <Show from={0.05} to={0.94} className="side wrap progress">
               <h2 id="progress-h">Where the work stands this month</h2>
               <ul>{page.progress.map(([k, v]) => <li key={k}><span>{k}</span><span className="num"><Counter to={v} suffix="%" /></span><i aria-hidden="true"><motion.b initial={{ scaleX: 0 }} whileInView={{ scaleX: v / 100 }} viewport={{ once: true }} transition={{ duration: 1.3, ease: EASE, delay: 0.1 }} /></i></li>)}</ul>
               <p>Owners get a site walk with our engineer every quarter.</p>

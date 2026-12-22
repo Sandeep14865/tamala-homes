@@ -12,9 +12,10 @@ export function startSmooth() {
   lenis = new Lenis({
     lerp: 0.1,
     wheelMultiplier: 1,
-    anchors: { offset: -24 },
+    // a jump across the day takes its time, gathering speed and losing it again, so it reads as time passing
+    anchors: { duration: 2.4, easing: t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2) },
     // layers with their own scrolling keep it: the phone menu, the photo viewer, 3D views, the map
-    prevent: node => !!(node.closest && node.closest('[data-lenis-prevent], .menu, .lightbox, .viz, .gmap')),
+    prevent: node => !!(node.closest && node.closest('[data-lenis-prevent], .menu, .lightbox, .gmap, .town__map, .roomlist ul')),
   });
   const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);
@@ -26,7 +27,7 @@ export function startSmooth() {
 }
 
 export function scrollToY(y, { immediate = false } = {}) {
-  if (lenis) lenis.scrollTo(y, { immediate, force: true });
+  if (lenis) lenis.scrollTo(y, { immediate, force: true, ...(immediate ? {} : { duration: 1.6 }) });
   else window.scrollTo({ top: y, behavior: immediate ? 'instant' : 'smooth' });
 }
 
