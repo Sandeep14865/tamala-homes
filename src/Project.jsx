@@ -1,6 +1,7 @@
 // One project. Limewashed walls carry the words and the photographs; between them wide openings look onto the live model:
 // the towers in daylight, one flat with the sun in it, and the towers after dark, where a lit window is a flat still free.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
 import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, useNear, useFocusTrap, Counter } from './lib.jsx';
 import { Nav } from './nav.jsx';
@@ -37,10 +38,19 @@ function Availability({ page }) {
   useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 ? 1 : 0; if (on < 0.7) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${Math.max(120, q[1]).toFixed(1)}px)`; }); }, [live]);
   // when a flat is chosen from the lists the model turns to show its side of the tower
   const face = x => { const want = { A: -128, B: -34, C: 136, D: 30 }[x.unit]; let d = (want + 30 - stage.spin) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; stage.spin += d; };
-  const pick = patch => { const n = { tower: f.tower, floor: f.floor, unit: f.unit, ...patch }, k = `${n.tower}-${n.floor}${n.unit}`; setId(k); face(byId.get(k)[0]); };
+  const show = x => { setId(x.id); face(x); };
+  const pick = patch => { const n = { tower: f.tower, floor: f.floor, unit: f.unit, ...patch }; show(byId.get(`${n.tower}-${n.floor}${n.unit}`)[0]); };
+  // one size only: the flat on the card is then one of that size too, a free one as near as there is
+  const only = b => {
+    setFilter(b); if (!b || f.bhk === b) return;
+    const far = x => (x.status === 'available' ? 0 : x.status === 'booked' ? 1000 : 2000) + (x.tower === f.tower ? 0 : 100) + Math.abs(x.floor - f.floor);
+    show(flats.filter(x => x.bhk === b).reduce((a, x) => (far(x) < far(a) ? x : a)));
+  };
+  // nothing of this size left here: say where there is
+  const none = f.status === 'sold' && !flats.some(x => x.bhk === f.bhk && x.status === 'available'), next = none && ORDER.map(k => [k, flatsFor(k).filter(x => x.bhk === f.bhk && x.status === 'available').length]).find(([, n]) => n);
   const down = e => { drag.current = { x: e.clientX, spin: stage.spin, far: 0, last: [e.clientX, performance.now()], v: 0 }; e.currentTarget.setPointerCapture(e.pointerId); };
   const move = e => { const d = drag.current; if (!d) return; const n = performance.now(); d.v = (e.clientX - d.last[0]) / Math.max(1, n - d.last[1]); d.last = [e.clientX, n]; d.far = Math.max(d.far, Math.abs(e.clientX - d.x)); stage.spin = d.spin - (e.clientX - d.x) * 0.28; };
-  const up = e => { const d = drag.current; drag.current = null; if (!d) return; if (d.far > 5) { stage.spin -= coast(d.v * 1000, 0.99) * 0.28; return; } if (!live) return; const h = stage.engine.pick(e.clientX, e.clientY); if (h) { tick(); setId(`${proj.towers[h.tower]}-${h.floor}${h.unit}`); } };
+  const up = e => { const d = drag.current; drag.current = null; if (!d) return; if (d.far > 5) { stage.spin -= coast(d.v * 1000, 0.99) * 0.28; return; } if (!live) return; const h = stage.engine.pick(e.clientX, e.clientY); if (h) { const k = `${proj.towers[h.tower]}-${h.floor}${h.unit}`; tick(); setId(k); if (filter && byId.get(k)[0].bhk !== filter) setFilter(0); } };
   const name = `Flat ${f.floor}${f.unit}${proj.towers.length > 1 ? `, Tower ${f.tower}` : ''}`, free = b => flats.filter(x => x.bhk === b && x.status === 'available').length;
   return (
     <>
@@ -49,16 +59,16 @@ function Availability({ page }) {
       <div className="tool tool--avail"><div className="slab avail">
         <h2 id="availability-h">A lit window is a flat still free</h2>
         <p className="avail__count"><span><b className="num">{free(2)}</b> free, 2 BHK</span><span><b className="num">{free(3)}</b> free, 3 BHK</span></p>
-        <div className="seg seg--fill" role="group" aria-label="Show flats">{[[0, 'All'], [2, '2 BHK'], [3, '3 BHK']].map(([v, l]) => <button key={v} type="button" aria-pressed={filter === v} onClick={() => setFilter(v)}>{l}</button>)}</div>
+        <div className="seg seg--fill" role="group" aria-label="Show flats">{[[0, 'All'], [2, '2 BHK'], [3, '3 BHK']].map(([v, l]) => <button key={v} type="button" aria-pressed={filter === v} onClick={() => only(v)}>{l}</button>)}</div>
         <div className="picker">
           {proj.towers.length > 1 && <label>Tower<select value={f.tower} onChange={e => pick({ tower: e.target.value })}>{proj.towers.map(t => <option key={t}>{t}</option>)}</select></label>}
           <label>Floor<select value={f.floor} onChange={e => pick({ floor: +e.target.value })}>{Array.from({ length: proj.floors }, (_, i) => proj.floors - i).map(n => <option key={n}>{n}</option>)}</select></label>
-          <label>Flat<select value={f.unit} onChange={e => pick({ unit: e.target.value })}>{['A', 'B', 'C', 'D'].map(u => <option key={u}>{u}</option>)}</select></label>
+          <label>Flat<select value={f.unit} onChange={e => pick({ unit: e.target.value })}>{(filter === 2 ? ['A', 'B'] : filter === 3 ? ['C', 'D'] : ['A', 'B', 'C', 'D']).map(u => <option key={u}>{u}</option>)}</select></label>
         </div>
         <div className="flat" aria-live="polite">
           <h3>{name}</h3>
           <p><i className={`lamp lamp--${f.status}`} />{STATUS[f.status].label}. {f.bhk} BHK, {f.area.toLocaleString('en-IN')} sq ft, {f.facing} facing.</p>
-          {f.status !== 'sold' ? <a className="btn btn--wide" target="_blank" rel="noopener" href={wa(`Hello Tamala Homes, I'm interested in ${name} at Tamala ${page.short} (${f.bhk} BHK, ${f.area.toLocaleString('en-IN')} sq ft, ${f.facing} facing). Please share the price and a time to see it.`)}>Ask about {f.floor}{f.unit} on WhatsApp<Arrow /></a> : <p className="flat__gone">This one has gone. The lit windows are free.</p>}
+          {f.status !== 'sold' ? <a className="btn btn--wide" target="_blank" rel="noopener" href={wa(`Hello Tamala Homes, I'm interested in ${name} at Tamala ${page.short} (${f.bhk} BHK, ${f.area.toLocaleString('en-IN')} sq ft, ${f.facing} facing). Please share the price and a time to see it.`)}>Ask about {f.floor}{f.unit} on WhatsApp<Arrow /></a> : <p className="flat__gone">{none ? <>Every {f.bhk} BHK flat here is taken.{next && <> <Link className="link" to={`/projects/${next[0]}#availability`}>{PAGES[next[0]].short} has {next[1]} free</Link></>}</> : 'This one has gone. The lit windows are free.'}</p>}
         </div>
         <p className="avail__hint">{live ? 'Drag the towers to turn them. Tap a window to see its flat.' : 'Choose a floor and a flat above.'}</p>
       </div></div>
@@ -111,7 +121,7 @@ function Gallery({ page }) {
     <Wall id="gallery" label="gallery-h" className="wall--gallery">
       <h2 id="gallery-h">Inside a finished flat</h2>
       <div className="hang"><div className="hang__item"><Film /></div>{g.map(([src, alt], i) => <motion.button key={src} type="button" className="hang__item" onClick={() => setOpen(i)} aria-label={`Open the photograph: ${alt}`} initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.9, ease: EASE, delay: 0.05 * (i % 3) }}><Photo src={src} alt={alt} sizes="(max-width: 700px) 92vw, 46vw" tilt={[1.3, 0.8, -1.1, 1.8, -1.3][i % 5]} /></motion.button>)}</div>
-      <AnimatePresence>{open >= 0 && <Lightbox g={g} open={open} setOpen={setOpen} />}</AnimatePresence>
+      {createPortal(<AnimatePresence>{open >= 0 && <Lightbox g={g} open={open} setOpen={setOpen} />}</AnimatePresence>, document.body)}
     </Wall>
   );
 }
@@ -164,7 +174,7 @@ export default function Project({ page }) {
             <Mist />
             <Show from={0.05} to={0.94} className="side wrap progress">
               <h2 id="progress-h">Where the work stands this month</h2>
-              <ul>{page.progress.map(([k, v]) => <li key={k}><span>{k}</span><span className="num"><Counter to={v} suffix="%" /></span><i aria-hidden="true"><motion.b initial={{ scaleX: 0 }} whileInView={{ scaleX: v / 100 }} viewport={{ once: true }} transition={{ duration: 1.3, ease: EASE, delay: 0.1 }} /></i></li>)}</ul>
+              <ul>{page.progress.map(([k, v]) => <li key={k}><span>{k}</span><span className="num"><Counter to={v} suffix="%" /></span><motion.i aria-hidden="true" initial="empty" whileInView="full" viewport={{ once: true }}><motion.b variants={{ empty: { scaleX: 0 }, full: { scaleX: v / 100 } }} transition={{ duration: 1.3, ease: EASE, delay: 0.1 }} /></motion.i></li>)}</ul>
               <div className="progress__walk"><Photo src={page.progressImg[0]} alt={page.progressImg[1]} sizes="180px" tilt={-2.4} /><p>Owners get a site walk with our engineer every quarter.</p></div>
             </Show>
           </Beat>

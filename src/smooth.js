@@ -27,6 +27,8 @@ export function startSmooth() {
 }
 
 export function scrollToY(y, { immediate = false } = {}) {
+  // Lenis measures the page a quarter of a second late, and would cut a jump short on a page that has just grown
+  if (lenis) lenis.resize();
   if (lenis) lenis.scrollTo(y, { immediate, force: true, ...(immediate ? {} : { duration: 1.6 }) });
   else window.scrollTo({ top: y, behavior: immediate ? 'instant' : 'smooth' });
 }

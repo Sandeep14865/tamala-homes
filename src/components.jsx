@@ -61,14 +61,13 @@ export function VisitForm({ project }) {
       </fieldset>
       <div className="form__foot">
         <button className="btn btn--wide" type="submit">Book a site visit<Arrow /></button>
-        <p className="form__note" role="status">{sent ? 'WhatsApp opens with your request filled in. Send it and we call you within a day.' : 'Opens WhatsApp with your request filled in. We call you within a day to fix the time.'}</p>
+        <div className={`form__note${sent ? ' is-sent' : ''}`} role="status">{sent && <Drawn />}<p>{sent ? 'WhatsApp opens with your request filled in. Send it and we call you within a day.' : 'Opens WhatsApp with your request filled in. We call you within a day to fix the time.'}</p></div>
       </div>
-      <AnimatePresence>{sent && <motion.div className="form__done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><Drawn /></motion.div>}</AnimatePresence>
     </form>
   );
 }
 // a small muggu that draws itself once, for a welcome
-export function Drawn({ m = SMALL, className, run = true }) { const ref = useRef(null), seen = useInView(ref, { once: true, margin: '0px 0px -12% 0px' }); return <span className={`drawn ${className || ''}`} ref={ref}><Muggu m={m} draw={seen && run ? 1 : 0} time={1.5} weight={0.09} /></span>; }
+export function Drawn({ m = SMALL, className }) { const ref = useRef(null), seen = useInView(ref, { once: true }); return <span className={`drawn ${className || ''}`} ref={ref}><Muggu m={m} draw={seen ? 1 : 0} time={1.5} weight={0.09} /></span>; }
 
 export function Visit({ project, heading, lead }) {
   const brochure = project ? Object.values(PAGES).find(p => p.short === project).key : 'tamala-homes';

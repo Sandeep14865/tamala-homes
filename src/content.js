@@ -32,7 +32,7 @@ export const PAGES = {
     gallery: [['living-marble.webp', 'A living room with a marble wall and a chandelier'], ['openplan-wood.webp', 'An open plan flat with a wooden slatted wall'],
       ['kitchen-dark.webp', 'A dark kitchen with an island and pendant lights'], ['bedroom-island.webp', 'A bedroom beside a kitchen island'], ['living-teal.webp', 'A living room with a teal wall and a dining table']],
     progress: [['Foundation', 100], ['Structure, Tower A', 75], ['Structure, Tower B', 60], ['Brickwork', 40], ['Plumbing and wiring', 15], ['Finishes', 0]],
-    progressImg: ['build-crew.webp', 'Workers in hard hats and safety vests inside a building under construction'],
+    progressImg: ['build-plans.webp', 'Two men reading building plans spread on the bonnet of a car at a site'],
   },
   gorantla: {
     key: 'gorantla', name: 'Tamala Gorantla', short: 'Gorantla', place: 'Gorantla', ll: '16.3389,80.4268',
@@ -74,7 +74,7 @@ export const CREDITS = [
   ['Bedroom and kitchen island', 'photo', 6447384], ['Dark kitchen', 'photo', 7511695], ['Open plan with wooden wall', 'photo', 30973390],
   ['Breakfast counter with a view', 'photo', 6447390], ['Lap pool', 'photo', 7546653], ['Indoor pool', 'photo', 8328775],
   ['Pool pavilion', 'photo', 2155202], ['Playground', 'photo', 21077403], ['Courtyard playground', 'photo', 7401101],
-  ['Building frame at sunset', 'photo', 9372231], ['Site crew', 'photo', 30592257], ['Plans on site', 'photo', 24525165],
+  ['Building frame at sunset', 'photo', 9372231], ['Plans on site', 'photo', 24525165],
 ];
 
 export const LEGAL = {

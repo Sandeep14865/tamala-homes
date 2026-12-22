@@ -61,7 +61,7 @@ export function measure() {
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
 /* ---------- one loop for everything that follows the scroll ---------- */
-let raf = 0, last = 0, Y = null, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
+let raf = 0, last = 0, Y = null, was = 0, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
 const root = document.documentElement;
 function paint(hour, night, L) {
   // the page wears the colours of the hour; written only when they have really moved, a style change is never free
@@ -75,7 +75,10 @@ function paint(hour, night, L) {
 function loop(t) {
   raf = requestAnimationFrame(loop);
   const dt = Math.min(0.05, (t - (last || t)) / 1000 || 0.016); last = t;
-  const y = scrollY; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
+  const y = scrollY;
+  // a leap of more than a screen in one frame (the End key, tabbing to the next button): the page is simply there, and the camera flies after it
+  if (curves && Y !== null && !stage.jump && !stage.calm && Math.abs(y - was) > innerHeight * 1.4) { const a = sample(Y), b = sample(y), d = drift || {}; drift = {}; for (const k of KEYS) drift[k] = (d[k] || 0) + (k === 'w' ? Math.log(a.w / b.w) : a[k] - b[k]); Y = y; }
+  was = y; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
   // on the first screen the page's own button is right there, so the one in the bar steps aside
   const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
   // while a wall is under the bar at the top, the bar takes the wall's colour
@@ -97,7 +100,7 @@ export function run() {
   let W = innerWidth, H = innerHeight; const touch = matchMedia('(pointer: coarse)').matches;
   // a phone's address bar comes and goes as you scroll: only a real change of size counts
   addEventListener('resize', () => { if (touch && innerWidth === W && Math.abs(innerHeight - H) < 170) return; W = innerWidth; H = innerHeight; again(); }); watch = new ResizeObserver(again); watch.observe(document.body);
-  let was = stage.state; stage.on(() => { if (stage.state !== was) { was = stage.state; again(); } });
+  let state = stage.state; stage.on(() => { if (stage.state !== state) { state = stage.state; again(); } });
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { stage.pointer = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1]; stage.seen = performance.now(); } }, { passive: true });
   document.fonts?.ready.then(measure);
 }

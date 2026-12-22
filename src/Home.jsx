@@ -1,7 +1,7 @@
 // The home page is one day in Guntur: the name at sunrise, three projects through the morning, a tower built by noon, a flat
 // opened in the afternoon, the garden before sunset, the whole town at dusk, a visit booked at night.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useTransform } from 'framer-motion';
 import { Link, Arrow, EASE, useReady } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
@@ -29,14 +29,16 @@ function HandSun() {
   return <i className="handsun" ref={ref} aria-hidden="true" />;
 }
 function Hero() {
-  const ready = useReady();
+  const ready = useReady(), calm = useReducedMotion(), first = useRef(!stage.opened).current;
+  // the words come while the camera is still rising on the first visit, sooner on the way back, and at once where nothing flies
+  const wait = calm || stage.state === 'none' ? 0 : first ? 1.9 : 0.7;
   const show = d => ({ initial: { opacity: 0, y: 26 }, animate: ready ? { opacity: 1, y: 0 } : {}, transition: { duration: 1, ease: EASE, delay: d } });
   return (
     <Beat id="hero" h={1.6} className="beat--hero" label="hero-h">
       <Show from={0} to={0.42} className="hero wrap">
-        <motion.h1 id="hero-h" {...show(2.5)}><span className="sr-only">Tamala Homes: </span>2 and 3 BHK apartments in Guntur</motion.h1>
-        <motion.p className="hero__sun" {...show(3.1)}>The sun came up here at {clock(stage.day.rise)} today. <span className="only-fine">Move your pointer to move it.</span></motion.p>
-        <motion.div {...show(2.8)}><a className="btn" href="#visit">Book a site visit<Arrow /></a></motion.div>
+        <motion.h1 id="hero-h" {...show(wait)}><span className="sr-only">Tamala Homes: </span>2 and 3 BHK apartments in Guntur</motion.h1>
+        <motion.p className="hero__sun" {...show(wait + 0.5)}>The sun came up here at {clock(stage.day.rise)} today. <span className="only-fine">Move your pointer to move it.</span></motion.p>
+        <motion.div {...show(wait + 0.25)}><a className="btn" href="#visit">Book a site visit<Arrow /></a></motion.div>
       </Show>
       <HandSun />
     </Beat>

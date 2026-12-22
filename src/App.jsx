@@ -22,9 +22,12 @@ function Page({ children }) {
   const still = useReducedMotion();
   // a link such as /#build lands on its section once the new page stands
   useEffect(() => {
-    if (!location.hash) return;
-    const t = setTimeout(() => { const el = document.querySelector(location.hash); if (el) scrollToY(el.getBoundingClientRect().top + scrollY, { immediate: true }); }, 160);
-    return () => clearTimeout(t);
+    const el = /^#[\w-]+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+    if (!el) return;
+    let at = null, off = false;
+    const land = () => { if (off || (at !== null && Math.abs(scrollY - at) > 2)) return; scrollToY(el.getBoundingClientRect().top + scrollY, { immediate: true }); at = scrollY; };
+    const t = setTimeout(() => { land(); document.fonts.ready.then(land); }, 160);   // and again once the letters have their real width, unless you have moved on
+    return () => { off = true; clearTimeout(t); };
   }, []);
   return <motion.div className="page" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: still ? 0.2 : 0.8, delay: still ? 0 : 0.55, ease: EASE } }} exit={{ opacity: 0, transition: { duration: still ? 0.15 : 0.35 } }}>{children}</motion.div>;
 }
