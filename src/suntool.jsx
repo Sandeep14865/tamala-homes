@@ -26,12 +26,14 @@ export function SunTool({ head, lead, id, as: H = 'h2', extra }) {
   const move = useCallback(e => { const r = arc.current.getBoundingClientRect(), v = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width - 0.04) / 0.92)); touched.current = true; setHour(+(day.rise + v * (day.set - day.rise)).toFixed(2)); }, [day]);
   const inside = sun.filter(r => !r.open), out = sun.filter(r => r.open);
   const say = !sun.length ? 'No direct sun inside at this hour.' : inside.length ? `Direct sun in ${list(inside.slice(0, 3).map(r => low(r.name)))}.` : `Sun only on ${list(out.map(r => low(r.name)))}.`;
-  if (!live) return <div className="slab suntool"><H id={id}>{head}</H><p>Both flats follow Vastu: the entrance faces east, the pooja room sits in the north-east, the kitchen in the south-east and the master bedroom in the south-west.</p>{extra}</div>;
+  const types = <div className="seg" role="group" aria-label="Flat type">{[2, 3].map(n => <button key={n} type="button" aria-pressed={bhk === n} onClick={() => setBhk(n)}>{PLANS[n].label}</button>)}</div>;
+  // where the model can't run there is no sun to move: the card says how the flat is laid out instead
+  if (!live) return <div className="slab suntool"><H id={id}>How your flat is laid out</H>{extra && <div className="suntool__row">{types}</div>}<p className="suntool__plain">Both flats follow Vastu: the entrance faces east, the pooja room sits in the north-east, the kitchen in the south-east and the master bedroom in the south-west.</p>{extra}</div>;
   return (
     <div className="slab suntool">
       <H id={id}>{head}</H>{lead && <p className="suntool__lead">{lead}</p>}
       <div className="suntool__row">
-        <div className="seg" role="group" aria-label="Flat type">{[2, 3].map(n => <button key={n} type="button" aria-pressed={bhk === n} onClick={() => setBhk(n)}>{PLANS[n].label}</button>)}</div>
+        {types}
         <div className="seg" role="group" aria-label="Day of the year">{DAYS.map(([l], i) => <button key={l} type="button" aria-pressed={when === i} onClick={() => { setWhen(i); const d = dayOf(DAYS[i][1] || stage.now); setHour(h => Math.min(d.set - 0.1, Math.max(d.rise + 0.1, h))); }}>{l}</button>)}</div>
       </div>
       <div className="sunarc" ref={arc} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }} onPointerMove={e => { if (e.buttons) move(e); }}>

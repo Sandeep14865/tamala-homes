@@ -84,7 +84,7 @@ export async function boot(canvas) {
     else if (sunNow.distanceToSquared(old) > 1e-8 || focus.distanceToSquared(focusOld) > 1e-4 || tick % 3 === 0 || frame.b !== p.build || frame.o !== p.out) { E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; }
     tick++;
     E.fin.veil.value = stage.calm ? veil : 0; E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
-    E.fin.tilt.value = pose.tilt; E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;
+    E.fin.tilt.value = pose.tilt * (stage.tall ? 0.5 : 1); E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;
     E.draw();
     for (const f of labels) f();
 

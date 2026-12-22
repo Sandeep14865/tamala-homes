@@ -2,7 +2,7 @@
 // the towers in daylight, one flat with the sun in it, and the towers after dark, where a lit window is a flat still free.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
-import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, srcSet, useNear, useFocusTrap, Counter } from './lib.jsx';
+import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, useNear, useFocusTrap, Counter } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps, wa } from './components.jsx';
@@ -110,7 +110,7 @@ function Gallery({ page }) {
   return (
     <Wall id="gallery" label="gallery-h" className="wall--gallery">
       <h2 id="gallery-h">Inside a finished flat</h2>
-      <div className="hang"><div className="hang__item"><Film /></div>{g.slice(0, 4).map(([src, alt], i) => <motion.button key={src} type="button" className="hang__item" onClick={() => setOpen(i)} aria-label={`Open the photograph: ${alt}`} initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.9, ease: EASE, delay: 0.05 * (i % 3) }}><Photo src={src} alt={alt} sizes="(max-width: 700px) 92vw, 46vw" tilt={[1.3, 0.8, -1.1, 1.8][i % 4]} /></motion.button>)}</div>
+      <div className="hang"><div className="hang__item"><Film /></div>{g.map(([src, alt], i) => <motion.button key={src} type="button" className="hang__item" onClick={() => setOpen(i)} aria-label={`Open the photograph: ${alt}`} initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.9, ease: EASE, delay: 0.05 * (i % 3) }}><Photo src={src} alt={alt} sizes="(max-width: 700px) 92vw, 46vw" tilt={[1.3, 0.8, -1.1, 1.8, -1.3][i % 5]} /></motion.button>)}</div>
       <AnimatePresence>{open >= 0 && <Lightbox g={g} open={open} setOpen={setOpen} />}</AnimatePresence>
     </Wall>
   );
@@ -165,7 +165,7 @@ export default function Project({ page }) {
             <Show from={0.05} to={0.94} className="side wrap progress">
               <h2 id="progress-h">Where the work stands this month</h2>
               <ul>{page.progress.map(([k, v]) => <li key={k}><span>{k}</span><span className="num"><Counter to={v} suffix="%" /></span><i aria-hidden="true"><motion.b initial={{ scaleX: 0 }} whileInView={{ scaleX: v / 100 }} viewport={{ once: true }} transition={{ duration: 1.3, ease: EASE, delay: 0.1 }} /></i></li>)}</ul>
-              <p>Owners get a site walk with our engineer every quarter.</p>
+              <div className="progress__walk"><Photo src={page.progressImg[0]} alt={page.progressImg[1]} sizes="180px" tilt={-2.4} /><p>Owners get a site walk with our engineer every quarter.</p></div>
             </Show>
           </Beat>
         )}

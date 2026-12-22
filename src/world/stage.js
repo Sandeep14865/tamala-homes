@@ -61,7 +61,7 @@ export function measure() {
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
 /* ---------- one loop for everything that follows the scroll ---------- */
-let raf = 0, last = 0, Y = null, dark = null, painted = -9, lastFog = '', atTop = null;
+let raf = 0, last = 0, Y = null, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
 const root = document.documentElement;
 function paint(hour, night, L) {
   // the page wears the colours of the hour; written only when they have really moved, a style change is never free
@@ -78,6 +78,8 @@ function loop(t) {
   const y = scrollY; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
   // on the first screen the page's own button is right there, so the one in the bar steps aside
   const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
+  // while a wall is under the bar at the top, the bar takes the wall's colour
+  const wall = walls.some(w => w[0] <= y + 44 && w[1] >= y + 44); if (wall !== onWall) { onWall = wall; root.toggleAttribute('data-wall', wall); }
   if (!curves) return;
   let at = Y;
   if (stage.calm && stage.holds) { let best = 0; stage.holds.forEach((h, i) => { if (Math.abs(h - Y) < Math.abs(stage.holds[best] - Y)) best = i; }); at = stage.holds[best]; }

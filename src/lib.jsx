@@ -1,11 +1,10 @@
-// Small shared pieces: a history router, and the motion helpers every page uses.
-import { Fragment, forwardRef, useSyncExternalStore, useRef, useEffect, useState, createContext, useContext } from 'react';
+// Small shared pieces: a history router, and the helpers every page uses.
+import { useSyncExternalStore, useRef, useEffect, useState, createContext, useContext } from 'react';
+import { useInView, useReducedMotion, animate } from 'framer-motion';
 import { scrollToY } from './smooth.js';
-import { motion, useInView, useMotionValue, useSpring, useScroll, useTransform, useReducedMotion, useMotionTemplate, animate } from 'framer-motion';
 
 export const EASE = [0.2, 0.7, 0.2, 1];
-// Apple's two springs: critically damped for ordinary state changes, a little bounce only after a flick or a drag
-export const SPRING = { type: 'spring', bounce: 0, duration: 0.4 };
+// a little bounce, only after a flick or a drag
 export const FLICK = { type: 'spring', bounce: 0.2, duration: 0.45 };
 // where a release at v px/s comes to rest (the scroll-deceleration projection)
 export const project = (v, d = 0.992) => (v / 1000) * d / (1 - d);
@@ -61,114 +60,9 @@ export function Link({ to, children, onClick, ...rest }) {
   );
 }
 
-/* ---------- the intro has finished: heroes wait for this before they enter ---------- */
+/* ---------- the opening has finished: the first words wait for this ---------- */
 export const Ready = createContext(true);
 export const useReady = () => useContext(Ready);
-
-/* ---------- words that rise out of a mask, one after another, once ---------- */
-// a word or phrase wrapped in *asterisks* is set in italic: 'Where we build in *Guntur*'
-const emParts = text => text.split(/(\*[^*]+\*)/).filter(Boolean).map(t => (t.startsWith('*') ? { t: t.slice(1, -1), em: true } : { t: t.trim() })).filter(p => p.t);
-export function Words({ as: Tag = 'h2', parts, text, className, delay = 0, step = 0.045, show, id }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { once: true, margin: '0px 0px -12% 0px' });
-  const on = show === undefined ? seen : show;
-  const list = (parts || [{ t: text }]).flatMap(p => (p.t.includes('*') ? emParts(p.t).map(q => ({ ...p, ...q, em: q.em || p.em })) : [p]));
-  let i = 0;
-  return (
-    <Tag ref={ref} id={id} className={className} aria-label={list.map(p => p.t).join(' ')}>
-      {list.map((p, pi) => (
-        <span key={pi} className={[p.muted && 'is-muted', p.em && 'is-em'].filter(Boolean).join(' ') || undefined} aria-hidden="true">
-          {p.t.split(' ').map((w, wi) => {
-            const d = delay + step * i++;
-            return (
-              <Fragment key={wi}>
-                <span className="w">
-                  <motion.span className="w__in" initial={{ y: '112%' }} animate={{ y: on ? '0%' : '112%' }}
-                    transition={{ duration: 0.9, ease: EASE, delay: d }}>{w}</motion.span>
-                </span>{' '}
-              </Fragment>
-            );
-          })}
-        </span>
-      ))}
-    </Tag>
-  );
-}
-
-/* ---------- a block that fades up when it arrives ---------- */
-export const Rise = forwardRef(function Rise({ as = 'div', delay = 0, y = 26, children, ...rest }, ref) {
-  const M = motion[as];
-  return (
-    <M ref={ref} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -10% 0px' }}
-      transition={{ duration: 0.8, ease: EASE, delay }} {...rest}>{children}</M>
-  );
-});
-
-/* ---------- a picture that unmasks from the bottom and drifts inside its frame ---------- */
-export function Picture({ src, alt, className = '', pos, strength = 8, reveal = true, eager, sizes = '(max-width: 1023px) 100vw, 50vw', ...rest }) {
-  const ref = useRef(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const y = useTransform(scrollYProgress, [0, 1], [`-${strength}%`, `${strength}%`]);
-  return (
-    <motion.div ref={ref} className={`pic ${className}`} {...rest}
-      initial={reveal ? { clipPath: 'inset(100% 0% 0% 0%)' } : false} whileInView={{ clipPath: 'inset(0% 0% 0% 0%)', transitionEnd: { clipPath: 'none' } }}   // unmasked: drop the mask so a shadow can show
-      viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 1.2, ease: EASE }}>
-      <motion.img src={src} srcSet={srcSet(src)} sizes={sizes} alt={alt} loading={eager ? 'eager' : 'lazy'} style={{ y: reduce ? 0 : y, objectPosition: pos }} />
-    </motion.div>
-  );
-}
-
-/* ---------- a control that leans toward the pointer ---------- */
-export function Magnetic({ children, pull = 0.28, className }) {
-  const x = useMotionValue(0), y = useMotionValue(0);
-  const sx = useSpring(x, { stiffness: 260, damping: 32 }), sy = useSpring(y, { stiffness: 260, damping: 32 });   // critically damped: no wobble
-  return (
-    <motion.span className={`magnetic ${className || ''}`} style={{ x: sx, y: sy }}
-      onPointerMove={e => {
-        if (e.pointerType !== 'mouse') return;
-        const r = e.currentTarget.getBoundingClientRect();
-        x.set((e.clientX - (r.left + r.width / 2)) * pull); y.set((e.clientY - (r.top + r.height / 2)) * pull);
-      }}
-      onPointerLeave={() => { x.set(0); y.set(0); }}>{children}</motion.span>
-  );
-}
-
-/* ---------- a card that floats a layer above the page: it lifts and leans toward the mouse, with a soft glare ---------- */
-// The side under the pointer rises toward you, the shadow deepens and slides with the lean, and a glare follows the
-// pointer. Critically damped springs, so it settles without a wobble. Mouse only: on touch it rests raised and still.
-const LEAN = { stiffness: 210, damping: 29 };
-// the lean as a hook, so a motion element that already exists (a gallery photo, say) can take it without a wrapper
-export function useTilt(max = 5) {
-  const reduce = useReducedMotion();
-  const rx = useMotionValue(0), ry = useMotionValue(0), up = useMotionValue(0);
-  const gx = useMotionValue(50), gy = useMotionValue(20);
-  const sx = useSpring(rx, LEAN), sy = useSpring(ry, LEAN), lift = useSpring(up, LEAN);
-  const y = useTransform(lift, v => v * -8);
-  const boxShadow = useTransform([sy, lift], ([b, l]) => {
-    const ox = -b * 1.6, d = 1 + l * 0.7;
-    return `0 1px 1px rgb(15 35 29 / .05), ${(ox * 0.4).toFixed(1)}px ${(6 * d).toFixed(1)}px ${(14 * d).toFixed(1)}px -4px rgb(15 35 29 / ${(0.08 + l * 0.04).toFixed(3)}), `
-      + `${ox.toFixed(1)}px ${(26 * d).toFixed(1)}px ${(56 * d).toFixed(1)}px -18px rgb(15 35 29 / ${(0.2 + l * 0.08).toFixed(3)})`;
-  });
-  const glare = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, rgb(255 255 255 / .28), rgb(255 255 255 / 0) 55%)`;
-  const onPointerMove = e => {
-    if (e.pointerType !== 'mouse' || reduce) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-    rx.set((py - 0.5) * 2 * max); ry.set(-(px - 0.5) * 2 * max); up.set(1);
-    gx.set(px * 100); gy.set(py * 100);
-  };
-  const onPointerLeave = () => { rx.set(0); ry.set(0); up.set(0); };
-  return {
-    handlers: { onPointerMove, onPointerLeave },
-    style: reduce ? {} : { rotateX: sx, rotateY: sy, y, boxShadow },
-    glare: <motion.i className="tilt__glare" aria-hidden="true" style={{ backgroundImage: glare, opacity: lift }} />,
-  };
-}
-export function Tilt({ children, className = '', max = 5 }) {
-  const t = useTilt(max);
-  return <motion.div className={`tilt ${className}`} {...t.handlers} style={t.style}>{children}{t.glare}</motion.div>;
-}
 
 /* ---------- a number that counts up once ---------- */
 export function Counter({ to, suffix = '', duration = 1.6 }) {
@@ -218,13 +112,4 @@ export function useFocusTrap(active, els, onClose, first) {
       if (before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
     };
   }, [active]);   // eslint-disable-line react-hooks/exhaustive-deps
-}
-
-export function useMedia(q) {
-  const [m, setM] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q); const f = () => setM(mq.matches);
-    mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
-  }, [q]);
-  return m;
 }

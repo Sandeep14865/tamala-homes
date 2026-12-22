@@ -1,5 +1,5 @@
 // Tamala Homes: project, flat, floor-plan and map data.
-// Everything here is a placeholder for a fictional agency (DESIGN-PLAN.md, "Placeholders you'll replace").
+// Everything here is a placeholder for a fictional agency.
 
 // Stand-in contact details: replace with the real numbers before launch.
 export const CONTACT = {
@@ -9,9 +9,7 @@ export const CONTACT = {
 };
 
 export const STATUS = {
-  available: { label: 'Available', color: '#5FAE7C' },
-  booked:    { label: 'Booked',    color: '#E0A526' },
-  sold:      { label: 'Sold',      color: '#D2503F' },
+  available: { label: 'Available' }, booked: { label: 'Booked' }, sold: { label: 'Sold' },
 };
 
 export const PROJECTS = {
@@ -75,7 +73,7 @@ export function flatsFor(projectKey) {
 // Doors and windows: (x, y) is where the opening starts on its wall and w its width; v puts it on a north-south wall.
 // A door leaf hinges at the start (hinge 0) or the end (hinge 1) and swings to the + or - side (into). arch = an open
 // passage, slide = a sliding glass door, main = the front door, vent = a high bathroom window.
-// Furniture: t its kind (see three/plankit.js), (x, y) the top-left corner as placed, w along its back, d front to back,
+// Furniture: t its kind (see world/flat.js), (x, y) the top-left corner as placed, w along its back, d front to back,
 // r the way its back faces: 0 north, 90 east, 180 south, 270 west.
 export const PLANS = {
   2: {
@@ -204,16 +202,11 @@ export const PLANS = {
 // The home page's drive-time dial. Positions are a stylised layout of the city, not survey data: they set each place's direction.
 // x: west (-) to east (+), z: north (-) to south (+), in map units.
 export const MAP = {
-  projects: [
-    { key: 'arundelpet',     name: 'Tamala Arundelpet',     x: 2,   z: 1,   href: '/projects/arundelpet.html' },
-    { key: 'amaravati-road', name: 'Tamala Amaravati Road', x: 11,  z: -9,  href: '/projects/amaravati-road.html' },
-    { key: 'gorantla',       name: 'Tamala Gorantla',       x: -4,  z: -15, href: '/projects/gorantla.html' },
-  ],
   landmarks: [
-    { name: 'Guntur railway station',     x: 0,   z: 3,   min: { arundelpet: 4, 'amaravati-road': 14, gorantla: 18 } },
-    { name: 'Government General Hospital', x: 4,  z: 6,   min: { arundelpet: 6, 'amaravati-road': 16, gorantla: 22 } },
-    { name: 'Brodipet',                   x: -5,  z: 5,   min: { arundelpet: 8, 'amaravati-road': 18, gorantla: 17 } },
-    { name: 'Inner Ring Road',            x: -9,  z: -6,  min: { arundelpet: 12, 'amaravati-road': 10, gorantla: 5 } },
-    { name: 'NH-16 junction',             x: 15,  z: 2,   min: { arundelpet: 11, 'amaravati-road': 9, gorantla: 20 } },
+    { name: 'Guntur railway station',      min: { arundelpet: 4, 'amaravati-road': 14, gorantla: 18 } },
+    { name: 'Government General Hospital', min: { arundelpet: 6, 'amaravati-road': 16, gorantla: 22 } },
+    { name: 'Brodipet',                    min: { arundelpet: 8, 'amaravati-road': 18, gorantla: 17 } },
+    { name: 'Inner Ring Road',             min: { arundelpet: 12, 'amaravati-road': 10, gorantla: 5 } },
+    { name: 'NH-16 junction',              min: { arundelpet: 11, 'amaravati-road': 9, gorantla: 20 } },
   ],
 };

@@ -1,8 +1,8 @@
 // The home page is one day in Guntur: the name at sunrise, three projects through the morning, a tower built by noon, a flat
 // opened in the afternoon, the garden before sunset, the whole town at dusk, a visit booked at night.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useTransform, useMotionValueEvent } from 'framer-motion';
-import { Link, BASE, Arrow, EASE, srcSet, useNear, useReady } from './lib.jsx';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useTransform } from 'framer-motion';
+import { Link, Arrow, EASE, useReady } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps } from './components.jsx';
@@ -12,11 +12,10 @@ import { stage, direct } from './world/stage.js';
 import { AT } from './world/places.js';
 import { clock } from './world/sun.js';
 import { home } from './scripts.js';
-import { PROJECTS, MAP } from './data.js';
+import { MAP } from './data.js';
 import { PAGES, ORDER, STAGES, AMENITIES } from './content.js';
 
 const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'], ['Flats', '#flats', 'flat'], ['Amenities', '#amenities', 'life'], ['Locations', '#map', 'town']];
-const TOWERS = Object.values(PROJECTS).reduce((a, p) => a + p.towers.length, 0), FLATS = Object.values(PROJECTS).reduce((a, p) => a + p.towers.length * p.floors * p.perFloor, 0);
 
 /* ---------- sunrise ---------- */
 // on the first scene the pointer is the sun: a small light rides under it and the shadows of the city follow
@@ -81,6 +80,9 @@ function ProjectScene({ k, i }) {
 function Steps() {
   const i = useStep(4, 0.06, 0.96), { p } = useBeat(), grow = useTransform(() => Math.min(1, Math.max(0, (p.get() - 0.04) / 0.94)));
   return (
+    <>
+    <Show from={0.07} to={0.94} rise={0} className="stageprint" aria-hidden="true"><AnimatePresence>{STAGES.map((s, n) => n === i && (
+      <motion.div key={s[2]} initial={{ opacity: 0, y: 70, rotate: 7 }} animate={{ opacity: 1, y: 0, rotate: 0 }} exit={{ opacity: 0, y: -26, rotate: -3 }} transition={{ duration: 0.7, ease: EASE }}><Photo src={s[2]} alt="" sizes="(max-width: 860px) 34vw, 260px" tilt={[2.6, -2, 2.2, -2.8][n]} /></motion.div>))}</AnimatePresence></Show>
     <Show from={0.02} to={0.955} className="side wrap build">
       <h2 id="build-h">Four stages from booking to keys</h2>
       <div className="steps">
@@ -93,6 +95,7 @@ function Steps() {
         ))}</ol>
       </div>
     </Show>
+    </>
   );
 }
 const Build = () => <Beat id="build" name="build" h={3.6} stop={0.08} className="beat--side" label="build-h"><Mist /><Steps /></Beat>;

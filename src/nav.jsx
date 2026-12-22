@@ -28,7 +28,7 @@ export function Nav({ links }) {
     return () => { clearInterval(t); removeEventListener('resize', fit); };
   }, [links]);
   useEffect(() => stage.onFrame(out => {
-    const g = geo.current; if (!g.x.length) return;
+    const g = geo.current; if (!g.end) return;
     const y = scrollY + innerHeight * 0.4, X = [0, ...g.x, g.w], Y = [0, ...g.y, g.end + innerHeight * 0.4]; let i = 0; while (i < Y.length - 2 && Y[i + 1] <= y) i++;
     const f = Math.min(1, Math.max(0, (y - Y[i]) / (Y[i + 1] - Y[i] || 1))), k = (X[i] + (X[i + 1] - X[i]) * f) / g.w, H = 20;
     if (sun.current) sun.current.style.transform = `translate(${(k * g.w).toFixed(1)}px, ${(H - Math.sin(k * Math.PI) * H).toFixed(1)}px)`;

@@ -7,11 +7,10 @@ export const PAGES = {
   arundelpet: {
     // ll: where the map drops its pin. A pin on coordinates shows a plain card; a place-name search showed Google's
     // place card with "No reviews", which reads badly for a builder
-    key: 'arundelpet', name: 'Tamala Arundelpet', short: 'Arundelpet', place: 'Arundelpet', ll: '16.2989,80.4439', inPlace: 'in Arundelpet',
+    key: 'arundelpet', name: 'Tamala Arundelpet', short: 'Arundelpet', place: 'Arundelpet', ll: '16.2989,80.4439',
     status: 'Ready to move', title: '2 and 3 BHK flats in Arundelpet, Guntur',
     card: 'One tower of 32 flats near the railway station.',
     cardImg: 'arundelpet-exterior.webp', cardAlt: 'White apartment tower among palm trees', cardPos: '50% 30%',
-    hero: 'arundelpet-hero.webp', heroAlt: 'A white apartment tower with green bands among palm trees', heroPos: '50% 35%',
     overviewH: 'One tower of 32 flats, ready now',
     overviewP: 'Finished in 2026 with its occupancy certificate. Walk through the show flat on any day of the week.',
     facts: [['Status', 'Ready to move'], ['Tower', 'Stilt and 8 floors'], ['Flats', '32'], ['Types', '2 and 3 BHK'],
@@ -21,11 +20,10 @@ export const PAGES = {
       ['bedroom-island.webp', 'A bedroom beside a kitchen island'], ['openplan-wood.webp', 'An open plan flat with a wooden slatted wall'], ['city-view.webp', 'A breakfast counter by a window onto apartment towers']],
   },
   'amaravati-road': {
-    key: 'amaravati-road', name: 'Tamala Amaravati Road', short: 'Amaravati Road', place: 'Amaravati Road', ll: '16.3204,80.4390', inPlace: 'on Amaravati Road',
+    key: 'amaravati-road', name: 'Tamala Amaravati Road', short: 'Amaravati Road', place: 'Amaravati Road', ll: '16.3204,80.4390',
     status: 'Under construction', title: '2 and 3 BHK flats on Amaravati Road, Guntur',
     card: 'Two towers of 96 flats, handover December 2027.',
     cardImg: 'amaravati-exterior.webp', cardAlt: 'Two apartment towers in slate and orange under a cloudy sky', cardPos: '50% 50%',
-    hero: 'amaravati-hero.webp', heroAlt: 'Two apartment towers in slate and orange under a cloudy sky', heroPos: '50% 40%',
     overviewH: 'Two towers of 96 flats, rising now',
     overviewP: 'Book now and choose your floor while most are still free. We send photographs of your tower every month.',
     facts: [['Status', 'Under construction'], ['Towers', '2, stilt and 12 floors'], ['Flats', '96'], ['Types', '2 and 3 BHK'],
@@ -37,11 +35,10 @@ export const PAGES = {
     progressImg: ['build-crew.webp', 'Workers in hard hats and safety vests inside a building under construction'],
   },
   gorantla: {
-    key: 'gorantla', name: 'Tamala Gorantla', short: 'Gorantla', place: 'Gorantla', ll: '16.3389,80.4268', inPlace: 'in Gorantla',
+    key: 'gorantla', name: 'Tamala Gorantla', short: 'Gorantla', place: 'Gorantla', ll: '16.3389,80.4268',
     status: 'Launching soon', title: '2 and 3 BHK flats in Gorantla, Guntur',
     card: 'Three towers of 168 flats off the Inner Ring Road.',
     cardImg: 'gorantla-exterior.webp', cardAlt: 'Apartment towers lit by the evening sun', cardPos: '50% 50%',
-    hero: 'gorantla-hero.webp', heroAlt: 'Apartment towers lit by the evening sun', heroPos: '50% 55%',
     overviewH: 'Three towers of 168 flats, launching soon',
     overviewP: 'Register now to pick a flat in the first round of allotments, at the price of the first round.',
     facts: [['Status', 'Launching soon'], ['Towers', '3, stilt and 14 floors'], ['Flats', '168'], ['Types', '2 and 3 BHK'],

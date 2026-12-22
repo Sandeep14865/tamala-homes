@@ -100,7 +100,6 @@ export function Footer() {
           <div><h3>Talk to us</h3><ul><li><a href={wa('Hello, I would like to visit a Tamala Homes project.')}>Chat on WhatsApp</a></li><li><a href={`tel:${CONTACT.phone}`}>Call the sales office</a></li><li><a href={`${BASE}/brochures/tamala-homes.pdf`} download>Download the brochure</a></li></ul></div>
         </div>
       </div>
-      <p className="foot__name" aria-hidden="true">Tamala Homes</p>
       <div className="foot__legal wrap"><span>&copy; 2026 Tamala Homes</span><span><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/credits">Credits</Link></span></div>
     </footer>
   );
