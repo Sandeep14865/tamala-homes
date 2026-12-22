@@ -116,12 +116,20 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const coach = new Mesher(400); coach.ink('#3f6d8c').box(-9.4, 1.1, -1.5, 9.4, 4.2, 1.5).ink('#dfe5e2').box(-9.4, 2.5, -1.53, 9.4, 3.3, 1.53).ink('#c9ccc6').box(-9.4, 4.2, -1.3, 9.4, 4.55, 1.3).ink('#2c302f').box(-8.6, 0.4, -1.1, 8.6, 1.1, 1.1);
   const train = new Group(), cg = coach.geometry(); for (let i = 0; i < 11; i++) { const m = new Mesh(cg, wall); m.position.set(i * 19.6, 0.1, -78.7); train.add(m); } E.scene.add(train); train.children.forEach(m => { const t = new Mesh(cg, dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; t.matrixWorld = m.matrixWorld; E.casters.add(t); });
 
-  const nb = 54, bp = new Float32Array(nb * 18), bq = new Float32Array(nb * 24);
-  for (let i = 0; i < nb; i++) { const r = [rnd(), rnd(), rnd(), rnd()], tri = [[0, 0, -0.5], [1.15, 0, 0.1], [0, 0, 0.35], [0, 0, -0.5], [0, 0, 0.35], [-1.15, 0, 0.1]]; tri.forEach((v, k) => { bp.set(v, i * 18 + k * 3); bq.set(r, i * 24 + k * 4); }); }
+  // egrets: a body seen from the side and from above, and wings of two parts whose tips follow half a beat late
+  const nb = 54, wing = [[.05, 0, -.24], [.05, 0, .2], [.62, 0, -.32], [.62, 0, -.32], [.05, 0, .2], [.6, 0, .1], [.62, 0, -.32], [.6, 0, .1], [1.3, 0, .1]];
+  const egret = [...wing, ...[0, 2, 1, 3, 5, 4, 6, 8, 7].map(i => [-wing[i][0], 0, wing[i][2]]), [0, .02, -.78], [-.08, .01, -.05], [.08, .01, -.05], [-.08, .01, -.05], [0, .02, .95], [.08, .01, -.05], [0, .05, -.78], [0, -.13, -.1], [0, .1, -.1], [0, .1, -.1], [0, -.13, -.1], [0, .03, .95]];
+  const bp = new Float32Array(nb * egret.length * 3), bq = new Float32Array(nb * egret.length * 4);
+  for (let i = 0; i < nb; i++) { const r = [rnd(), rnd(), rnd(), rnd()]; egret.forEach((v, k) => { bp.set(v, (i * egret.length + k) * 3); bq.set(r, (i * egret.length + k) * 4); }); }
   const bg = new BufferGeometry(); bg.setAttribute('position', new BufferAttribute(bp, 3)); bg.setAttribute('q', new BufferAttribute(bq, 4));
   const flock = { uAt: { value: new Vector3(20, 34, 250) }, uFly: { value: 1 } };
-  const birds = new Mesh(bg, new ShaderMaterial({ uniforms: { ...U, ...flock }, side: DoubleSide, vertexShader: `attribute vec4 q; uniform float uTime, uFly; uniform vec3 uAt; varying float vD; varying float vL; void main() { float t = uTime * (.1 + .04 * q.x) + q.y * 6.28, r = 26. + 58. * q.z; vec3 c = uAt + vec3(cos(t) * r, (q.w - .5) * 22. + sin(t * 2. + q.x * 9.) * 3., sin(t) * r * .7); vec2 d = normalize(vec2(-sin(t), cos(t) * .7)); float f = sin(uTime * (7. + 4. * q.x) + q.y * 40.); vec3 p = position * (.8 + .5 * q.w); p.y += abs(p.x) * f * .75; vec3 w = c + vec3(d.y * p.x + d.x * -p.z, p.y, -d.x * p.x - d.y * p.z); vec4 v = viewMatrix * vec4(w, 1.); vD = -v.z; vL = .75 + .25 * f; if (vD < 58.) v.xyz = vec3(0., 0., 9.); gl_Position = projectionMatrix * v; }`,
-    fragmentShader: 'uniform vec3 uFog; uniform float uFly, uNight; varying float vD, vL; void main() { if (uFly < .02) discard; gl_FragColor = vec4(mix(mix(vec3(1., .99, .96) * vL, vec3(.12, .2, .18), uNight), uFog, clamp(vD / 900., 0., .8)), 0.); }' }));
+  const birds = new Mesh(bg, new ShaderMaterial({ uniforms: { ...U, ...flock }, side: DoubleSide, vertexShader: `attribute vec4 q; uniform float uTime; uniform vec3 uAt; varying float vD; void main() {
+      float t = uTime * (.1 + .04 * q.x) + q.y * 6.28, r = 26. + 58. * q.z; vec3 c = uAt + vec3(cos(t) * r, (q.w - .5) * 22. + sin(t * 2. + q.x * 9.) * 3., sin(t) * r * .7);
+      vec2 d = normalize(vec2(-sin(t), cos(t) * .7)); float b = uTime * (5. + 2.5 * q.x) + q.y * 40., k = .3 + .7 * smoothstep(-.5, .3, sin(uTime * .4 + q.x * 30.)), x = abs(position.x);
+      vec3 p = position; p.y += k * (min(x, .61) * sin(b) * .7 + max(x - .61, 0.) * sin(b - 1.1) * 1.25) + x * .12 - k * sin(b) * .08;
+      p *= (.85 + .45 * q.w) * smoothstep(50., 80., -(viewMatrix * vec4(c, 1.)).z);   // a whole bird fades out before it reaches the lens
+      vec4 v = viewMatrix * vec4(c + vec3(d.y * p.x - d.x * p.z, p.y, -d.x * p.x - d.y * p.z), 1.); vD = -v.z; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: 'uniform vec3 uFog; uniform float uFly, uNight; varying float vD; void main() { if (uFly < .02) discard; gl_FragColor = vec4(mix(mix(vec3(1., .99, .96) * (gl_FrontFacing ? .7 : 1.), vec3(.12, .2, .18), uNight), uFog, clamp(vD / 900., 0., .8)), 0.); }' }));
   birds.frustumCulled = false; E.scene.add(birds);
 
   const nk = 16, kv = [], kc = [], kq = [], KC = ['#e0a526', '#2f6b52', '#f7f3e8', '#c9594a', '#e0a526', '#4a7f8c'];
