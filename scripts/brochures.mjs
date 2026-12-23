@@ -11,6 +11,8 @@ import sharp from 'sharp';
 import { browser } from './chrome.mjs';
 import { PAGES, ORDER, STAGES, AMENITIES, HOURS } from '../src/content.js';
 import { PLANS, MAP } from '../src/data.js';
+import { about, title } from '../src/plan.js';
+import { AT } from '../src/world/places.js';
 
 const root = resolve(import.meta.dirname, '..'), OUT = resolve(root, 'public/brochures'), PAPER = [241, 242, 236];
 const SITE = (process.env.SITE_URL || 'https://sandeep14865.github.io/tamala-homes').replace(/\/+$/, '');
@@ -35,15 +37,15 @@ const SHOTS = {
     [PAGE, { ...G, yaw: -28, pitch: 7, w: 148, sy: 0.08, hour: 's1.1', avail: 1 }, { free: 'gorantla' }], [HALF, { ...G, yaw: 22, pitch: 12, w: 182, sy: 0.05, hour: 's-1.3', kites: 1 }]],
 };
 const TOWN = { x: 22, y: 0, z: -268, yaw: 0, pitch: 62, w: 1110, way: 1, hour: 's0.62', r: 640, tilt: 0.3, thick: 900, near: 0.9 };
-const NAME = { x: 4, z: 422, fov: 44, w: 530, pitch: 62, r: 420, tilt: 0.35 };
+// the name as a house by the water; on a page this tall it has sixteen floors (places.js)
+const NAME = { x: AT.letters[0], y: 30, z: AT.letters[1], yaw: 0, pitch: 2.4, fov: 56, r: 105, tilt: 0.1, near: 0.9, thick: 900 };
 const FLAT = { yaw: 0, pitch: 80, w: 16.1, sy: -0.012, out: 1, study: 1, r: 12, tilt: 0, hour: 'n0.4' };
-const DAY = [8, 12.5, 16.5], MAY = '2026-05-15T12:00';
+// the rooms that get a picture of their own
+const ROOMS = ['living', 'kitchen', 'master', 'balcony'];
 
 const IN_PAGE = `(() => { const s = window.__stage, e = s.engine; if (!s.direct) return false;
-  // the page's own sun slider plays by itself while the flat is in view; here the size, the day and the hour are ours alone
-  const set = { bhk: 3, hour: null, date: null }; for (const k in set) Object.defineProperty(s.study, k, { get: () => set[k], set() {} });
   window.__look = async (shot, o) => {
-    const d = await import('/src/data.js'); s.way = { from: o.from ?? 0, pick: -1 }; s.study.plan = !!o.plan; s.study.room = null; Object.assign(set, { bhk: o.bhk || 3, hour: o.hour ?? null, date: o.date ? new Date(o.date) : null });
+    const d = await import('/src/data.js'); s.way = { from: o.from ?? 0, pick: -1 }; Object.assign(s.study, { plan: !!o.plan, room: null, look: false, over: null, bhk: o.bhk || 3 });
     if (o.free) { e.M.status.show(o.free, d.flatsFor(o.free)); s.avail = { key: o.free, flat: null, index: -1, bhk: 0 }; }
     s.direct(() => [{ beat: 'hero', t: 0, ...shot }], s.key);
   };
@@ -86,12 +88,12 @@ async function place(cam, k) {
   return out;
 }
 async function places(keys) { const cam = await camera(), out = {}; try { for (const k of keys) out[k] = await place(cam, k); } finally { await cam.close(); } return out; }
-// the name in buildings by day and by night, both plans, and the sun in the 3 BHK through a day
+// the name at dusk and at night, both plans, and four rooms of the 3 BHK seen from above
 async function rest() {
-  const cam = await camera(), out = { plan: {}, sun: [] };
+  const cam = await camera(), out = { plan: {}, rooms: [] };
   try {
-    out.cover = await jpeg(await cam.look(PAGE, { ...NAME, sy: -0.085, hour: 'r2.35', mist: 0.35, birds: 1 }));
-    out.night = await jpeg(await cam.look(PAGE, { ...NAME, w: 640, sy: 0.075, hour: 's3' }));
+    out.cover = await jpeg(await cam.look(PAGE, { ...NAME, w: 132, sy: -0.05, hour: 'r-0.3', mist: 0.35, birds: 1, kites: 1 }));
+    out.night = await jpeg(await cam.look(PAGE, { ...NAME, w: 208, sy: 0.14, hour: 's3', mist: 0.35 }));
     // the flat has to slide out of its tower before anyone can say where it is
     await cam.look([1240, 900], { ...FLAT, x: -92, y: 25, z: -709 }, { plan: true, bhk: 2, wait: 1600 });
     const [x, y, z] = JSON.parse(await cam.run('JSON.stringify(__stage.engine.M.drawer.position.toArray())')), flat = { ...FLAT, x, y, z }; await cam.run(`__alone(${JSON.stringify(PAPER)})`);
@@ -100,9 +102,9 @@ async function rest() {
       out.plan[bhk] = { img: await jpeg(await flatten(png), 84), rooms: JSON.parse(await cam.run(`(() => { const e = __stage.engine, F = e.M.flats[${bhk}], D = e.M.drawer.position, [W, H] = e.E.size2;
         return JSON.stringify(F.rooms.filter(r => r.list !== false).map(r => { const [x, z] = F.centre(r), q = e.where([D.x + x, D.y + 0.2, D.z + z]); return { name: r.name, w: r.w, d: r.d, open: !!r.open, x: q[0] / W, y: q[1] / H }; })); })()`)) };
     }
-    for (const hour of DAY) {
-      const png = await cam.look([1100, 660], { ...flat, yaw: -12, pitch: 58, w: 19.6, sy: -0.05 }, { hour, date: MAY, wait: 1900 });
-      out.sun.push({ hour, img: await jpeg(await flatten(png), 82), rooms: JSON.parse(await cam.run(`JSON.stringify(__stage.engine.sunIn(${hour}, new Date('${MAY}')).filter(r => r.share > 0.035).sort((a, b) => b.share - a.share).map(r => ({ name: r.name, open: !!r.open })))`)) });
+    for (const id of ROOMS) {
+      const b = JSON.parse(await cam.run(`(() => { const F = __stage.engine.M.flats[3]; return JSON.stringify(F.box(F.rooms.find(r => r.id === '${id}'))); })()`));
+      out.rooms.push({ id, img: await jpeg(await cam.look([1100, 800], { ...flat, x: x + b.x, y: y + 0.5, z: z + b.z, yaw: -8, pitch: 54, w: Math.max(b.w, b.d * 1.25) * 1.45, sy: 0, hour: 's-2.4' }, { wait: 1500 }), 82) });
     }
   } finally { await cam.close(); }
   return out;
@@ -112,8 +114,6 @@ const photo = async (name, width, height) => uri(await sharp(resolve(root, 'publ
 /* ---------- pages ---------- */
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), num = n => n.toLocaleString('en-IN');
 const LOGO = '<span class="logo"><svg viewBox="5 5 14 14"><path d="M6 18C6 10.5 10.5 6 18 6c0 7.5-4.5 12-12 12z"/></svg>Tamala Homes</span>';
-const clock = h => `${((Math.floor(h) + 11) % 12) + 1}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
-const list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`), low = n => (/^(Bedroom|Bath) \d/.test(n) ? n : `the ${n.toLowerCase()}`);
 const sum = (bhk, f) => num(Math.round(PLANS[bhk].rooms.filter(f).reduce((s, r) => s + r.w * r.d, 0)));
 const page = (cls, body, foot) => `<section class="pg ${cls}">${body}${foot ? `<footer><span>${foot[0]}</span><span>${foot[1]}</span></footer>` : ''}</section>`;
 const facts = (rows, cls = '') => `<dl class="facts ${cls}">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
@@ -123,7 +123,6 @@ const plan = (bhk, F, foot) => page('paper', `<h2>${PLANS[bhk].label}, ${num(PLA
   <p class="note">North is up and the front door faces east. Room sizes are in feet.</p>
   <dl class="facts facts--3"><div><dt>Carpet</dt><dd>${sum(bhk, r => !r.open)} sq ft</dd></div><div><dt>Balconies</dt><dd>${sum(bhk, r => r.open)} sq ft</dd></div><div><dt>Super built-up</dt><dd>${num(PLANS[bhk].area)} sq ft</dd></div></dl>
   <ul class="rooms">${F.plan[bhk].rooms.map(r => `<li><span>${r.name}</span><span>${r.w} × ${r.d} ft</span></li>`).join('')}</ul>`, foot);
-const sunny = s => { const inside = s.rooms.filter(r => !r.open).slice(0, 3), out = s.rooms.filter(r => r.open); return inside.length ? `Direct sun in ${list(inside.map(r => low(r.name)))}.` : out.length ? `Sun only on ${list(out.map(r => low(r.name)))}.` : 'No direct sun inside at this hour.'; };
 const contact = (img, heading, lead, links) => page('night', `<img class="bleed" src="${img}" alt="">${LOGO}<h2>${esc(heading)}</h2><p class="lead">${esc(lead)}</p>
   <div class="office"><div><h3>Sales office</h3><p>Brodipet, Guntur</p></div><div><h3>Hours</h3>${HOURS.map(([d, t]) => `<p>${d}<br>${t}</p>`).join('')}</div><div><h3>On our website</h3>${links.map(([t, u]) => `<p><a href="${SITE}${u}">${t}</a></p>`).join('')}</div></div>
   <p class="small">Sizes and dates are indicative until the sale agreement. Some photographs show flats and amenities of the kind we build, not the project itself. The pictures of the buildings and the town are our own model.</p>`);
@@ -139,10 +138,10 @@ async function projectBook(k, T, F) {
     cover(T[k].pics[0], p.short, p.title, p.status, i),
     page('paper has-band', `<img class="band" src="${T[k].pics[1]}" alt=""><h2>${esc(p.overviewH)}</h2><p class="lead">${esc(p.overviewP)}</p>${facts([...p.facts.filter(([f]) => f !== 'Amenities'), ['Amenities', am]], 'facts--end')}`, foot(2)),
     plan(3, F, foot(3)), plan(2, F, foot(4)),
-    page('paper', `<h2>Where the sun falls in a 3 BHK</h2><p class="lead">Worked out for Guntur on 15 May, for a flat with nothing built in front of it.</p>${F.sun.map(s => `<div class="sun"><img src="${s.img}" alt=""><div><h3>${clock(s.hour)}</h3><p>${sunny(s)}</p></div></div>`).join('')}`, foot(5)),
+    page('paper', `<h2>Room by room</h2><p class="lead">The 3 BHK from our model, seen from above with the ceiling off.</p><div class="looks">${F.rooms.map(({ id, img }) => { const P = PLANS[3], r = P.rooms.find(q => q.id === id); return `<div><img src="${img}" alt=""><h3>${title(r)}</h3><p><b>${r.w} × ${r.d} ft</b></p><p>${about(P, r)}</p></div>`; }).join('')}</div>`, foot(5)),
     page('paper', `<h2>Inside a finished flat</h2><div class="wall">${g.map(src => `<img src="${src}" alt="">`).join('')}</div>`, foot(6)),
     page('dusk has-band', `<div class="band band--town"><img src="${T[k].town}" alt="">${ORDER.map(o => pin(o, PAGES[o].short, `pin--home${o === k ? ' is-on' : ''}`)).join('')}${MAP.landmarks.map((l, n) => pin(PIN[n], esc(l.name))).join('')}</div><h2>Getting around from ${esc(p.short)}</h2><ul class="times">${MAP.landmarks.map(l => `<li><span>${esc(l.name)}</span><span>${l.min[k]} min</span></li>`).join('')}</ul><p class="note">Drive times on a weekday morning. The town in the picture is a model, not a survey.</p>`, foot(7)),
-    contact(T[k].pics[2], `Visit ${p.short} this week`, 'Tell us a day. We call to confirm a time and send a car from our office in Brodipet.', [['Book a site visit', `/projects/${k}/#visit`], ['See the flats still free', `/projects/${k}/#availability`]]),
+    contact(T[k].pics[2], `Visit ${p.short} this week`, 'Tell us a day. We call to confirm a time and send a car from our office in Brodipet.', [['Book a site visit', `/projects/${k}/#visit`], ['See the flats available', `/projects/${k}/#availability`]]),
   ];
 }
 async function companyBook(T, F) {

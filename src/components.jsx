@@ -1,7 +1,7 @@
 // Shared pieces: photographs as prints, the visit form, the footer.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
-import { Link, BASE, Arrow, EASE, tick, srcSet } from './lib.jsx';
+import { Link, BASE, Arrow, tick, srcSet } from './lib.jsx';
 import { Muggu, SMALL, Te } from './World.jsx';
 import { stage } from './world/stage.js';
 import { CONTACT } from './data.js';
@@ -10,7 +10,7 @@ import { PAGES, ORDER, HOURS } from './content.js';
 export const wa = msg => `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(msg)}`;
 export const gmaps = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-// a photograph as a print set down on the page, a little askew; its shadow falls the way the sun has it
+// a photograph as a print set down on the page, a little askew
 export function Photo({ src, alt, pos, sizes = '50vw', tilt = 0, className = '', eager }) {
   const u = `${BASE}/media/img/${src}`;
   return <span className={`print ${className}`} style={{ '--tilt': `${tilt}deg` }}><img src={u} srcSet={srcSet(u)} sizes={sizes} alt={alt} loading={eager ? 'eager' : 'lazy'} style={{ objectPosition: pos }} draggable={false} /></span>;
@@ -86,12 +86,12 @@ export function Visit({ project, heading, lead }) {
   );
 }
 
-/* ---------- the footer: good night, the office, and the name again with its windows lit ---------- */
+/* ---------- the footer: goodbye, the office, and the name again with its windows lit ---------- */
 export function Footer() {
   return (
     <footer className="foot" id="contact" data-beat="foot">
       <div className="foot__top wrap">
-        <div className="foot__night"><Te w="night" /><p>Good night from Guntur. The office opens again at half past nine.</p></div>
+        <div className="foot__bye"><Te w="again" /><p>See you in Guntur. The sales office is open seven days a week.</p></div>
         <div className="foot__cols">
           <div><h3>Sales office</h3><address>Brodipet, Guntur</address><p lang="te">తమల హోమ్స్, గుంటూరు</p><p><a className="link" href={gmaps('Brodipet, Guntur, Andhra Pradesh')} target="_blank" rel="noopener">Open in Google Maps<Arrow /></a></p></div>
           <div><h3>Hours</h3><dl>{HOURS.map(([d, t]) => <div key={d}><dt>{d}</dt><dd className="num">{t}</dd></div>)}</dl></div>

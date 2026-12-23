@@ -14,6 +14,8 @@ export const U = {
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
   uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },
   uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
+  uHome: { value: new Vector4(330, 5.2, 0, 0) }, uHand: { value: new Vector4(0, 0, 9, 0) },   // the open house: its front, how deep a room is, how many lamps are lit, how far the line of light has run; and the pointer on its front
+  uDawn: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new Matrix4() },
 };
 
 const VARY = /* glsl */`
@@ -105,6 +107,7 @@ varying float vS;
 #ifdef MAP
 uniform sampler2D uTex;
 #endif
+uniform vec4 uHome, uHand;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)); }
 void main() {
   int kind = int(vM.x + .5); float seed = vM.y / 255.;
@@ -144,6 +147,10 @@ void main() {
     vec2 q = (vP.xz - uMugguAt.xy) * uMugguAt.z + .5; float t = texture2D(uMuggu, q).r;
     float inside = step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.);
     alb = mix(alb, vec3(.93, .92, .88), t * inside * (.82 + .18 * vnoise(vP.xz * 9.)));
+  } else if (kind == 12) {
+    // the line of light round the letters: it runs once round each of them, then stays
+    float run = uHome.w * 1.5 - fract(vUv2.y * .618) * .5, on = seed > .9 ? smoothstep(.8, 1., uHome.w) : smoothstep(vUv2.x - .012, vUv2.x + .012, run);
+    float head = seed > .9 ? 0. : smoothstep(.05, 0., abs(run - vUv2.x)) * step(run, 1.02); alb = mix(vec3(.75, .72, .64), alb, on); emit = alb * (on * 2.1 + head * 6.) * uNight; glow = on * uNight * (seed > .9 ? .9 : .7) + head * uNight;
   } else if (kind == 4) {
     if (seed > .5) alb = mix(vec3(.92, .88, .78), alb, uNight); float tw = seed > .5 ? .62 + .38 * sin(uTime * 1.7 + vP.x * .9 + vP.z * 1.3) : 1.; emit = alb * uNight * (seed > .5 ? 5.5 : 3.2) * tw; glow = uNight * tw;
   }
@@ -160,11 +167,28 @@ void main() {
     alb = mix(alb, alb * 1.7, caust * .5);
   }
 
+  #ifdef HOME
+    // a room of the open house. Its lamp hangs under the ceiling (vUv2 is the middle of the room and its floor) and comes on when its
+    // turn comes, or when the pointer passes. Every room keeps its own colour of light, and now and then somebody turns one off
+    float r1 = fract(seed * 7.13), r2 = fract(seed * 3.71 + .37), deep = clamp((uHome.x - vP.z) / uHome.y, 0., 1.);
+    float lit = smoothstep(r1 * .86, r1 * .86 + .08, uHome.z) * step(.09, r2) * (1. - step(.955, fract(uTime * .009 + r2 * 9.)));
+    float hand = uHand.w * smoothstep(uHand.z, uHand.z * .35, length(vec2(vUv2.x, vUv2.y + 1.3) - uHand.xy));
+    lit = max(lit, hand * step(.02, uHome.z)) * (1. + hand * .55);
+    vec3 warm = mix(vec3(1., .5, .17), vec3(1., .76, .44), r2), to = vec3(vUv2.x, vUv2.y + 1.95, uHome.x - 2.2) - vP; float d2 = dot(to, to);
+    if (kind == 4) { alb = mix(alb * .5, alb, min(lit, 1.)); emit = alb * lit * 2.6; glow = min(1., lit) * .62; }
+  #endif
+
   float o = open(vP, n) * ao, nl = max(dot(n, uSun), 0.);
+  #ifdef CITY
+    // the letters of the name are round: light that only grazes such a wall is let go early, before its shadow breaks up into grain
+    vec3 at = vP; if (vP.z > 318.) { at += n * .5 * (1. - nl); nl *= smoothstep(.02, .34, nl); }
+  #else
+    vec3 at = vP;
+  #endif
   #ifdef LEAF
     float sh = shade(vP, n);
   #else
-    float sh = nl > 0. ? shade(vP, n) : 0.;   // what faces away from the sun is in its own shade
+    float sh = nl > 0. ? shade(at, n) : 0.;   // what faces away from the sun is in its own shade
   #endif
   // shadows of small clouds crossing the town
   if (uCloud > .01) sh *= 1. - uCloud * smoothstep(.52, .74, vnoise(vP.xz * .0052 + vec2(uTime * .012, uTime * .006)) * .7 + vnoise(vP.xz * .015 + vec2(uTime * .02, 3.)) * .3);
@@ -177,6 +201,12 @@ void main() {
   #ifdef INDOOR
     // indoors the light has already been round the room once: warmer, fuller
     L = uSunCol * nl * sh * 1.12 + (mix(uSide, uSky, up * .62) * vec3(1.62, 1.34, 1.02) + uBounce * .75) * (.42 + .58 * ao) * (1. - .55 * uNight) + vec3(1., .74, .42) * .62 * uNight * (.5 + .5 * ao);
+  #endif
+  #ifdef HOME
+    // what the open front lets in fades towards the back wall; the lamp does the rest
+    float foot = .62 + .38 * smoothstep(0., .9, vP.y - vUv2.y);
+    L = uSunCol * nl * sh * (1. - deep * .55) * (1. - .35 * uNight) + (mix(uSide, uSky, up) + uBounce * (1. - up) * 1.3) * ao * mix(1. - .3 * uNight, .22, deep) * foot;
+    L += warm * lit * (.4 + .6 * max(dot(n, to / sqrt(d2)), 0.)) * 5.6 / (1. + d2 * .44) * ao * foot; glow = max(glow, min(1., lit) * .16);
   #endif
   // the glow of the low sun wraps round whatever faces it
   L += uGlow * .16 * pow(max(dot(normalize(vec3(n.x, .001, n.z)), normalize(vec3(uSun.x, .001, uSun.z))), 0.), 1.5) * (1. - up * .5) * o * (1. - uNight);
@@ -199,15 +229,30 @@ void main() {
 let TIER = { block: 10, taps: 18 };
 export const setTier = t => { TIER = t; };
 // see-through things blend their colour but leave the glow channel alone
-const CLEAR = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
-export function plaster({ city = true, leaf = false, sway = false, step = false, tint = false, indoor = false, map = null, own = {}, side = FrontSide, ...rest } = {}) {
+export const CLEAR = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
+export function plaster({ city = true, leaf = false, sway = false, step = false, tint = false, indoor = false, home = false, map = null, own = {}, side = FrontSide, ...rest } = {}) {
   const defines = { BLOCK: TIER.block, TAPS: TIER.taps };
-  if (city) defines.CITY = ''; if (leaf) defines.LEAF = ''; if (sway) defines.SWAY = ''; if (step) defines.STEP = ''; if (tint) defines.TINT = ''; if (map) defines.MAP = ''; if (indoor) defines.INDOOR = '';
+  if (city) defines.CITY = ''; if (leaf) defines.LEAF = ''; if (sway) defines.SWAY = ''; if (step) defines.STEP = ''; if (tint) defines.TINT = ''; if (map) defines.MAP = ''; if (indoor) defines.INDOOR = ''; if (home) defines.HOME = '';
   return new ShaderMaterial({ uniforms: { ...U, ...own, ...(map ? { uTex: { value: map } } : {}) }, vertexShader: VERT, fragmentShader: FRAG, defines, side: leaf ? DoubleSide : side, ...rest });
 }
 // clear glass: mostly what is behind it, the sky at a glance, a glint of the sun
 export const pane = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, ...CLEAR, side: DoubleSide, defines: { BLOCK: 1, TAPS: 1 },
   fragmentShader: `${VARY}\n${COMMON}\nvoid main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float fr = pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n); float g = pow(max(dot(r, uSun), 0.), 260.); vec3 c = mix(uTop, uFog, .6); gl_FragColor = vec4(mix(c, vec3(1.), g), .1 + .5 * fr + g * .8); }` });
+// still water in front of the house: the picture seen from under the water (engine.js draws it), pulled about by small waves, over a dark
+// depth. Lights stretch into long streaks towards the viewer; the nearer the water, the less it mirrors and the darker it is, which is
+// where the words stand. Rings run out from where the pointer touches it
+export const pool = own => new ShaderMaterial({ uniforms: { ...U, ...own }, vertexShader: 'varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', defines: { BLOCK: 1, TAPS: 1 },
+  fragmentShader: `varying vec3 vP;\n${COMMON}\nuniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec4 uRing[4]; uniform vec3 uDeep; uniform float uBank;
+    float wave(vec2 q) { float t = uTime * .5; return vnoise(q * vec2(.2, .5) + vec2(t * .5, t * .35)) * .55 + vnoise(q * vec2(.55, 1.35) - vec2(t * .7, t * .3)) * .3 + vnoise(q * vec2(1.6, 3.3) + vec2(-t, t * .9)) * .15; }
+    void main() {
+      vec3 e = cameraPosition - vP; float d = length(e); vec3 v = e / d; vec2 q = vP.xz, s = vec2(.35, 0.);
+      float h = wave(q), away = max(vP.z - uBank, 0.); vec2 g = vec2(wave(q + s.xy) - h, wave(q + s.yx) - h) * 2.4 * smoothstep(-1., 14., away), rip = vec2(0.);
+      for (int i = 0; i < 4; i++) { vec2 r = q - uRing[i].xy; float l = length(r) + .01, a = uTime - uRing[i].z, w = l - a * 5.5; rip += r / l * sin(w * 1.9) * exp(-w * w * .09) * uRing[i].w * exp(-a * .55) * .5; }
+      g += rip; vec4 c = uMirrorM * vec4(vP, 1.); vec2 uv = c.xy / c.w, k = vec2(.012, .05) * clamp(60. / d, .35, 1.6); float streak = .0016 + .00016 * min(away, 90.);
+      vec4 m = vec4(0.); for (int i = 0; i < 5; i++) { float j = float(i); m += texture2D(uMirror, clamp(uv + g * k * (.8 + j * .7) + vec2(0., (j - 2.) * streak), .002, .998)) * (i == 2 ? .28 : .18); }
+      float fr = .14 + .86 * pow(1. - max(v.y, 0.), 2.); fr *= mix(1., .46, smoothstep(24., 110., away)); vec3 deep = uDeep * (.8 + .5 * h);
+      vec3 col = mix(deep, m.rgb * vec3(1.06, 1., .98), clamp(fr, 0., .94)); col += uGlow * .16 * smoothstep(.05, .3, abs(rip.x) + abs(rip.y)); float f; col = haze(col, vP, d, f);
+      gl_FragColor = vec4(col, m.a * fr * .85); }` });
 // thin drawn lines, for what is planned and not yet built
 export const drawn = own => new ShaderMaterial({ uniforms: { ...U, ...own }, ...CLEAR, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
   fragmentShader: 'varying vec3 vP; uniform float uShow, uRise; uniform vec3 uInk; void main() { float k = smoothstep(uRise - 1., uRise + 5., vP.y); gl_FragColor = vec4(uInk, k * uShow); }' });

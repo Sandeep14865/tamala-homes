@@ -25,7 +25,7 @@ export const PAGES = {
     card: 'Two towers of 96 flats, handover December 2027.',
     cardImg: 'amaravati-exterior.webp', cardAlt: 'Two apartment towers in slate and orange under a cloudy sky', cardPos: '50% 50%',
     overviewH: 'Two towers of 96 flats, rising now',
-    overviewP: 'Book now and choose your floor while most are still free. We send photographs of your tower every month.',
+    overviewP: 'Book now and choose your floor while most are still available. We send photographs of your tower every month.',
     facts: [['Status', 'Under construction'], ['Towers', '2, stilt and 12 floors'], ['Flats', '96'], ['Types', '2 and 3 BHK'],
       ['Sizes', '1,180 and 1,640 sq ft'], ['Handover', 'December 2027'], ['Price', 'On request']],
     overviewImg: ['living-openplan.webp', 'An open plan living room with a balcony door'],

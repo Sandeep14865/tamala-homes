@@ -1,6 +1,6 @@
 // Reads the outlines of the letters in TAMALA HOMES out of the brand typeface (Anek Latin, condensed, extra bold) and
-// writes them as plain polygons for the 3D city, where they stand as buildings. Run: node scripts/letters.mjs
-// One unit is the height of a capital; x runs right, y runs DOWN (south on the ground), so a word reads from above.
+// writes them as plain polygons for the model, where they are the walls of a house (src/world/homes.js). Run: node scripts/letters.mjs
+// One unit is the height of a capital; x runs right, y runs DOWN from the top of the letter.
 import * as fontkit from 'fontkit';
 import clip from 'polygon-clipping';
 import { writeFileSync } from 'node:fs';

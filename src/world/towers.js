@@ -1,7 +1,7 @@
 // Our towers, built bay by bay: slabs, columns, walls with real window openings, sunshades, green shutters, balconies with
 // planters, a pierced screen up the stair. Each part knows when it goes up, so one tower can stand finished, half built,
 // or rise as the page scrolls. Metres; a tower stands on its own origin.
-import { K, Mesher, rng } from './mesher.js';
+import { K, rng } from './mesher.js';
 
 export const FH = 3.1, STILT = 3.5, TW = 26, TD = 22;
 export const topOf = floors => STILT + floors * FH;

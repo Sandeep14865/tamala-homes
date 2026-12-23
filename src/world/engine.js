@@ -1,11 +1,7 @@
 // The renderer under the model. Each frame: the city as the sun sees it (for shadows), the picture itself, then a soft
 // glow, a slight tilt-shift that makes it read as a model on a table, and grain. The map of heights and the map of
 // street lamps are drawn once from above.
-import {
-  WebGLRenderer, Scene, PerspectiveCamera, OrthographicCamera, WebGLRenderTarget, DepthTexture, UnsignedIntType, HalfFloatType, UnsignedByteType,
-  NearestFilter, LinearFilter, ClampToEdgeWrapping, RGBAFormat, NoColorSpace, LinearSRGBColorSpace, Mesh, InstancedMesh, BufferGeometry, BufferAttribute,
-  ShaderMaterial, Vector2, Vector3, Vector4, Matrix4, NoBlending, Color,
-} from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, OrthographicCamera, WebGLRenderTarget, DepthTexture, UnsignedIntType, HalfFloatType, UnsignedByteType, NearestFilter, LinearFilter, ClampToEdgeWrapping, RGBAFormat, NoColorSpace, LinearSRGBColorSpace, Mesh, InstancedMesh, BufferGeometry, BufferAttribute, ShaderMaterial, Vector2, Vector3, Matrix4, NoBlending, Color } from 'three';
 import { U, setTier } from './materials.js';
 
 // how much a machine is asked to do; the governor steps down when frames come late. dpr is the sharpness on a large screen;
@@ -76,6 +72,17 @@ export function createEngine(canvas, tierName) {
     gl.setRenderTarget(lm); gl.clear(true, false, false); gl.render(lamps, top); gl.setRenderTarget(null);
   }
 
+  /* ---- the pool: the same picture seen from under the water, at half the size, for the water to mirror ---- */
+  const under = new Scene(), low = new PerspectiveCamera(), face = new Vector3(), head = new Vector3(), spot = new Vector3(); let mirror = null; const water = { on: false, y: 0 };
+  function reflection() {
+    if (!mirror) { mirror = rt(Math.max(2, main.width >> 1), Math.max(2, main.height >> 1), { depthBuffer: true }); U.uMirror.value = mirror.texture; }
+    low.position.set(cam.position.x, 2 * water.y - cam.position.y, cam.position.z);
+    face.set(0, 0, -1).transformDirection(cam.matrixWorld); face.y *= -1; head.set(0, 1, 0).transformDirection(cam.matrixWorld); head.y *= -1;
+    low.up.copy(head); low.lookAt(spot.copy(low.position).add(face)); low.updateMatrixWorld(); low.projectionMatrix.copy(cam.projectionMatrix); low.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    U.uMirrorM.value.copy(bias).multiply(low.projectionMatrix).multiply(low.matrixWorldInverse);
+    gl.setRenderTarget(mirror); gl.clear(true, true, false); gl.render(under, low);
+  }
+
   /* ---- picture, glow, finish ---- */
   let main = null, mips = [];
   const down = pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 p; uniform float first; void main() { vec4 s = vec4(0.); for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec4 c = texture2D(t, vUv + (vec2(float(x), float(y)) - .5) * p * 2.); s += c; } s *= .25;
@@ -97,13 +104,14 @@ export function createEngine(canvas, tierName) {
     const most = Math.min(devicePixelRatio || 1, Math.max(tier.dpr, Math.min(2, Math.sqrt(tier.px / (w * h))))), d = most * scale, pw = Math.max(2, Math.round(w * d)), ph = Math.max(2, Math.round(h * d));
     least = Math.min(0.6, (tier.dpr * 0.6) / most);
     gl.setSize(pw, ph, false);
-    if (main) main.dispose(); mips.forEach(m => m.dispose());
+    if (main) main.dispose(); mips.forEach(m => m.dispose()); if (mirror) { mirror.dispose(); mirror = null; }
     main = rt(pw, ph, { depthBuffer: true, samples: tier.msaa });
     mips = []; let x = pw, y = ph;
     for (let i = 0; i < 6; i++) { x = Math.max(2, x >> 1); y = Math.max(2, y >> 1); mips.push(rt(x, y)); }
     cam.aspect = w / h; U.uRes.value.set(pw, ph); fin.u.res.value.set(pw, ph);
   }
   function draw() {
+    if (water.on) reflection();
     gl.setRenderTarget(main); gl.clear(true, true, false); gl.render(scene, cam);
     let src = main;
     for (const m of mips) { down.u.t.value = src.texture; down.u.p.value.set(1 / src.width, 1 / src.height); gl.setRenderTarget(m); gl.render(down, flat); src = m; }
@@ -111,17 +119,18 @@ export function createEngine(canvas, tierName) {
     gl.setRenderTarget(null); gl.render(fin, flat);
   }
   return {
-    gl, scene, casters, tall, lamps, cam, look, castShadow, survey, size, draw, fin: fin.u,
+    gl, scene, casters, tall, lamps, under, water, cam, look, castShadow, survey, size, draw, fin: fin.u,
     // a mesh in the picture, plus its twins for the shadow and the height map (they share its shapes and its place)
-    add(mesh, { depth, height, shadow = true } = {}) {
+    add(mesh, { depth, height, shadow = true, mirrored = false } = {}) {
       scene.add(mesh); mesh.updateMatrixWorld();
       const twin = (mat, into) => { const t = mesh.isInstancedMesh ? new InstancedMesh(mesh.geometry, mat, mesh.count) : new Mesh(mesh.geometry, mat); if (mesh.isInstancedMesh) t.instanceMatrix = mesh.instanceMatrix; t.matrixAutoUpdate = false; t.matrixWorldAutoUpdate = false; t.matrixWorld = mesh.matrixWorld; if (mesh.boundingSphere) t.boundingSphere = mesh.boundingSphere; into.add(t); return t; };
       if (depth && shadow) mesh.userData.caster = twin(depth, casters);
       if (height) twin(height, tall);
+      if (mirrored) mesh.userData.mirror = twin(mesh.material, under);
       return mesh;
     },
     set scale(s) { scale = s; if (W) size(W, H); }, get scale() { return scale; }, get least() { return least; }, get tier() { return tier; }, get size2() { return [W, H]; },
     info: () => ({ calls: gl.info.render.calls, tris: gl.info.render.triangles }),
-    dispose() { main && main.dispose(); mips.forEach(m => m.dispose()); [hm, hb, hc, lm, sh].forEach(t => t.dispose()); [scene, casters, tall, lamps].forEach(s => s.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); })); gl.dispose(); gl.forceContextLoss(); },
+    dispose() { main && main.dispose(); mips.forEach(m => m.dispose()); if (mirror) mirror.dispose(); [hm, hb, hc, lm, sh].forEach(t => t.dispose()); [scene, casters, tall, lamps, under].forEach(s => s.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); })); gl.dispose(); gl.forceContextLoss(); },
   };
 }

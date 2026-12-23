@@ -1,8 +1,8 @@
 // One flat as a furnished model with its walls cut at waist height, plus an unseen twin at full height with a ceiling: the
 // twin throws the shadows, so the sun gets in only where it would, through real windows and balcony doors.
 // Plans are in feet (data.js): x runs east, y runs south, north is up. Everything leaves here in metres, centred.
-import { BufferGeometry, BufferAttribute, CanvasTexture, SRGBColorSpace, NoColorSpace } from 'three';
-import { Mesher, K, rgb } from './mesher.js';
+import { CanvasTexture, NoColorSpace } from 'three';
+import { Mesher, rgb } from './mesher.js';
 
 const FT = 0.3048;
 export const CUT = 4.2;                      // walls and tall furniture are cut here, so every room can be seen into
@@ -529,8 +529,8 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   }
 
   // --- the full-height twin that throws the shadows: walls with real openings, the slab above, what stands in the rooms
-  const HEAD = 7, TOP = 9.6, cast = new Mesher(6000), solids = [];
-  const block = (x0, y0, z0, x1, y1, z1) => { solids.push([x0, y0, z0, x1, y1, z1]); cast.box(W(x0), y0, Z(z0), W(x1), y1, Z(z1), { under: true }); };
+  const HEAD = 7, TOP = 9.6, cast = new Mesher(6000);
+  const block = (x0, y0, z0, x1, y1, z1) => { cast.box(W(x0), y0, Z(z0), W(x1), y1, Z(z1), { under: true }); };
   for (const p of pieces) { const a = p.a - reach(p, 'a'), b = p.b + reach(p, 'b'), h = p.t / 2; if (p.rail) { p.v ? block(p.at - h, 0, a, p.at + h, 0.35, b) : block(a, 0, p.at - h, b, 0.35, p.at + h); continue; } p.v ? block(p.at - h, 0, a, p.at + h, TOP, b) : block(a, 0, p.at - h, b, TOP, p.at + h); }
   for (const o of ops) { if (o.arch) continue; const a = o.v ? o.y : o.x, b = a + o.w, h = (o.t || T_INT) / 2, put = (lo, hi) => (o.v ? block(o.x - h, lo, a, o.x + h, hi, b) : block(a, lo, o.y - h, b, hi, o.y + h)); if (o.win) put(0, o.vent ? VENT + 1.8 : SILL); put(o.slide ? 8 : HEAD, TOP); if (o.w > 3.4) { const c = (a + b) / 2; o.v ? block(o.x - 0.1, 0, c - 0.06, o.x + 0.1, TOP, c + 0.06) : block(c - 0.06, 0, o.y - 0.1, c + 0.06, TOP, o.y + 0.1); } }
   for (const r of plan.rooms) block(r.x - 0.35, TOP, r.y - 0.35, r.x + r.w + 0.35, TOP + 0.6, r.y + r.d + 0.35);
@@ -542,14 +542,10 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   for (let i = 0; i < fm.n * 3; i++) fm.P[i] *= FT;
   const tex = c => { const t = new CanvasTexture(c); t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = anisotropy; return t; };
 
-  // is a point in the sun? toward is the way to the sun: east, up, south
-  const lit = (x, h, y, d) => { for (const s of solids) { let t0 = 0.02, t1 = 90; for (let i = 0; i < 3; i++) { const o = [x, h, y][i], inv = 1 / (d[i] || 1e-9); let a = (s[i] - o) * inv, b = (s[i + 3] - o) * inv; if (a > b) [a, b] = [b, a]; if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) break; } if (t0 <= t1) return false; } return true; };
   return {
     solid: solid.geometry(), glass: glass.geometry(), floor: fm.geometry(), cast: cast.geometry(), floorTex: tex(floorCv), swings: tex(ovCv),
-    size: { w: bw * FT, d: bd * FT, r: (Math.hypot(bw, bd) / 2) * FT }, rooms: plan.rooms,
+    size: { w: bw * FT, d: bd * FT, r: (Math.hypot(bw, bd) / 2) * FT }, rooms: plan.rooms, cut: CUT * FT,
     centre: r => [W(r.x + r.w / 2) * FT, Z(r.y + r.d / 2) * FT], box: r => ({ x: W(r.x + r.w / 2) * FT, z: Z(r.y + r.d / 2) * FT, w: r.w * FT, d: r.d * FT }),
     roomAt: (x, z) => { const r = within(plan.rooms, x / FT - ox, z / FT - oz); return r ? r.id : null; },
-    // the share of each room's floor and furniture height that the sun reaches, for a given direction to it
-    sunIn: d => plan.rooms.filter(r => r.list !== false).map(r => { let n = 0, k = 0; if (d[1] > 0.03) for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const x = r.x + 0.5 + (i + 0.5) / 7 * (r.w - 1), y = r.y + 0.5 + (j + 0.5) / 7 * (r.d - 1); k++; if (lit(x, 0.05, y, d) || lit(x, 2.2, y, d)) n++; } return { id: r.id, name: r.name, open: !!r.open, share: k ? n / k : 0 }; }),
   };
 }

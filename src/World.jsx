@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { stage, run } from './world/stage.js';
-import { clock } from './world/sun.js';
 import { muggu } from './world/muggu.js';
 import { webglOK } from './world/gl.js';
 import { BASE } from './lib.jsx';
@@ -43,8 +42,8 @@ export function World() {
   return <canvas className={`world is-${state}`} ref={ref} aria-hidden="true" />;
 }
 
-// Before dawn. A muggu is drawn at the doorstep while the model is built; when both are done the drawing turns out to be
-// on the ground of the model, the camera lifts off it, and the sun comes up.
+// A muggu is drawn at the doorstep while the model is built; when both are done the drawing turns out to be on the ground
+// of the model, and the camera lifts off it.
 export function Loader({ onDone }) {
   const progress = useStage(s => s.progress), state = useStage(s => s.state);
   const [t, setT] = useState(0), calm = useReducedMotion(), ended = useRef(false);
@@ -62,7 +61,7 @@ export function Loader({ onDone }) {
   return (
     <motion.div className="loader" aria-hidden="true" exit={{ opacity: 0 }} transition={{ duration: calm ? 0.3 : 1.1, ease: [0.4, 0, 0.6, 1] }}>
       <div className="loader__draw" style={{ width: px, height: px }}><Muggu draw={draw} time={0.25} /></div>
-      <div className="loader__foot"><Te w="morning" /><span className="num">{clock(stage.day.rise - 0.62 * (1 - draw * 0.35))}</span></div>
+      <div className="loader__foot"><Te w="welcome" /></div>
     </motion.div>
   );
 }
@@ -77,5 +76,6 @@ export function Stills() {
     f(); const t = setInterval(f, 600); addEventListener('scroll', f, { passive: true }); return () => { clearInterval(t); removeEventListener('scroll', f); };
   }, [off]);
   if (!off) return null;
-  return <div className="stills" aria-hidden="true"><AnimatePresence><motion.img key={at} src={`${BASE}/media/day/${at}-${innerWidth / innerHeight < 0.92 ? 't' : 'w'}.webp`} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} /></AnimatePresence></div>;
+  const tall = innerWidth / innerHeight < 0.92;   // the plan's card stands higher on a project page than on the home page, so there the picture moves up
+  return <div className="stills" aria-hidden="true"><AnimatePresence><motion.img key={at} src={`${BASE}/media/day/${at}-${tall ? 't' : 'w'}.webp`} alt="" style={{ objectPosition: tall && at === 'flat' && ORDER.includes(stage.key) ? '50% 100%' : '50% 50%' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.7 }} /></AnimatePresence></div>;
 }

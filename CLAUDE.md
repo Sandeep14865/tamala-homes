@@ -7,9 +7,11 @@ A website for a fictional apartment builder in Guntur, Andhra Pradesh: three pro
 
 ## The idea
 
-**One day in Guntur.** The whole site is lit by one real sun, worked out for Guntur and today's date. Scrolling the home page is a day passing over a live model of the town, in which TAMALA HOMES stands as two rows of buildings: one unbroken camera move from a muggu drawn before dawn, through the three projects in the morning, a tower built by noon, a flat opened in the afternoon, the garden before sunset, the town at dusk, to a visit booked at night. Everything that throws a shadow, on the model or on the page, takes it from that sun.
+**One day in Guntur.** The first screen is the company's name as one apartment house by the water at dusk: TAMALA over HOMES, every letter cut into floors and rooms, every room furnished and lived in. Scrolling is one unbroken move of the camera over a live model of the town: over the pool and the muggu, through the opening of the O and out into the morning, past the three projects, a tower built in four stages, a flat that slides out of its floor and is shown room by room, the garden, the town at dusk, a visit booked at night, and back to the name.
 
-Two things make it useful and not only pretty: you drag the sun along its arc and see where it falls in the flat, and on a project page after dark **a lit window is a flat still free**.
+It is useful too. The first screen counts the flats available in each size. On a project page every flat is on a small board and on the tower at once: **a lit window is a flat available**, and a taken one is struck through on the board, hatched on the tower, and offers the nearest that can still be bought.
+
+What the client likes most (Dec 23, 2026), so keep it as it is: the loader, the three projects on the home page, the building going up in four stages, the flat coming out of the tower, the locations scene, the 3D floor plans. What they did not like, so don't bring it back: a plain first screen, and anything that explains the sun.
 
 ## Stack and layout
 
@@ -23,14 +25,16 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 | `src/beats.jsx` | `Beat` (a tall section that holds one screen while the camera moves), `Show` (words on stage from one point to another) |
 | `src/Home.jsx`, `src/Project.jsx`, `src/Legal.jsx` | The pages |
 | `src/components.jsx` | Photographs as prints, the visit form, the footer |
-| `src/nav.jsx` | The nav: sections along the sun's arc; the phone menu |
-| `src/suntool.jsx` | Drag the sun over the flat |
+| `src/nav.jsx` | The bar, with a line under the section in view; the phone menu |
+| `src/avail.jsx` | The board of flats of a project, tied to the windows of its towers |
+| `src/rooms.jsx`, `src/plan.js` | The flat room by room: the card, the names and measures over the model; what a plan says about a room |
 | `src/lib.jsx`, `src/smooth.js` | `BASE`, `Link`, `navigate`, `srcSet`, `useFocusTrap`; every scroll the site makes (`scrollToY`) |
 | `src/content.js`, `src/data.js` | Page copy; flats, plans, drive times, contacts |
-| `src/world/stage.js` | The director: turns the scroll into one set of values a frame, and lights the page (`--sky`, `--sun-x`, `--sun-y`, `--wide`, `data-sky`) |
-| `src/world/sun.js` | Guntur's sun for any date and hour, and what its light does to the colours |
+| `src/world/stage.js` | The director: turns the scroll into one set of values a frame, and colours the page (`--sky`, `data-sky`) |
+| `src/world/sun.js` | The light of every hour: where the sun stands, and the colours of sky, haze and page |
 | `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain); the one plaster shader |
-| `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `model.js` | What is built: the town and the letters, our towers, Gorantla's garden, trees and lamps, a furnished flat, all of it together |
+| `src/world/homes.js` | The house that is the name: letters cut into floors, rooms and balconies; twice the floors and simpler rooms on a tall screen |
+| `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `model.js` | What else is built: the town, our towers, Gorantla's garden, trees, sky and lamps, a furnished flat, all of it together |
 | `src/world/mesher.js`, `muggu.js`, `places.js` | Plaster shapes into one geometry; the muggu's rule; where things stand |
 | `src/styles.css` | All styles, one file |
 
@@ -43,7 +47,7 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - `node scripts/pictures.mjs [stills|share]`: photographs the live model for the stand-in stills (`public/media/day`) and the link previews (`public/share*.jpg`). **Run it after the model or a camera script changes.**
 - `node scripts/brochures.mjs [key]`: prints the four PDF brochures (`public/brochures`), look in `scripts/brochure.css`. **Run it after a fact, a plan or the model changes.**
 - `node scripts/sizes.mjs`: the 480, 800 and 1200 px copies of every photo in `public/media/img` (after adding or changing a photo)
-- `node scripts/letters.mjs`, `palm.mjs`, `telugu.mjs`: the building letters, the palm shadow and the Telugu words as outlines (rarely needed)
+- `node scripts/letters.mjs`, `telugu.mjs`: the letters of the house and the Telugu words as outlines (rarely needed)
 
 `pictures` and `brochures` drive a headless Chrome (`scripts/chrome.mjs`) against the running dev server; `PORT=5174` if it is on another port. They take about a minute.
 
@@ -52,7 +56,8 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - **Paths go through `BASE`.** The site is served from the `/tamala-homes/` sub-folder. Write files as `` `${BASE}/media/...` `` and links with `Link`. A bare `/media/...` breaks the live site.
 - **Text selection is off site-wide** (`user-select: none`). This is deliberate.
 - **One yellow, `#e0a526`,** for every accent on every page.
-- **The sun is real.** Light, shadow and the sentence under the sun slider come from `sun.js` and the flat's real openings. Never paint a patch of sun where the sum says there is none.
+- **The light is scenery.** It changes from scene to scene, but no word, control or page talks about the sun: the client asked for that.
+- **Say "available", not "free",** and show the three states the same way everywhere (`STATUS` in `data.js`, `.cell--*` in the CSS, `status` in `model.js`): available yellow and lit, booked half, sold struck through. A taken flat is never a dead end: it offers the nearest one that can still be bought.
 - **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three.
 - **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link. Tabbing to a control inside a scene brings the page to the point where it is on stage (`Beat` does this). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap`. Groups that swap a view are real tabs or radio buttons. Style state from `aria-selected` / `aria-pressed`.
 - **Phones are first-class.** "Tall" means one thing everywhere: width over height under 0.92 (`stage.tall`, and `max-aspect-ratio: 92/100` in the CSS). A phone on its side gets the wide layout in small, not the phone layout. The end of `styles.css` holds the sizes down: short, narrow, sideways. Turning the phone keeps the visitor's place in the day.
@@ -64,21 +69,24 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 
 A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently. On a tall screen the words take the foot of the page, so `fit: [selector, height, offset]` measures them and stands the subject in what is left above: its height over the screen's width, and how far its middle hangs below the point looked at. It holds for the rest of the scene, and `w` is then only the closest the camera may come. The haze behind the words is made exactly as tall as they are (`--words`). On a wide screen the words stand to the left, and `beside: [left, right]` says how far the subject reaches either side of the point looked at, over the screen's width: it then begins 26 px to the right of the longest line, smaller if there is no room. The big names are measured at the width they have at that shot's hour. Values glide between shots on a curve that never overshoots.
 
+The way through the O is told the other way round: `from([camera], [target], fov)` puts the camera at one exact place on every shape of screen. A shot marked `pass` is only flown through, so nobody who asked for less motion is left standing there. The opening is 6.4 m wide (`AT.gate`); close to it the pointer lets go of the camera and what is beside the lens is still drawn (`gate` in `boot.js`).
+
 In the dev server `window.__stage` is the live director; `__stage.direct(() => [shot], __stage.key)` tries a shot at once.
 
 A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLANS` in `data.js` (the format is explained above it).
 
-## Look (third revamp, Dec 22, 2026; the client gave free rein, so these are the current choices, not fixed rules)
+## Look (third revamp, Dec 22, 2026, with the changes the client asked for on Dec 23; the current choices, not fixed rules)
 
-- **Light and colour:** limewash plaster and tamala green under the hour's own sky. By day ink `#0f231d` on warm white slabs, after dark cream on deep green; the two cross over together (`data-sky`, registered colour properties). Turmeric `#e0a526` for the main button, the sun and the chosen thing.
-- **Type:** Anek Latin only, extra condensed and heavy for names, normal width for text. Big words stretch with the sun as shadows do (`.stretch`, `--wide`). Three words are in Telugu, drawn as outlines.
-- **Slabs and prints:** words that need a ground sit on plain slabs lit by the sun (`--cast`); photographs are prints set down a little askew. No glass, no decorative gradients.
-- **Project pages** alternate limewashed walls (`.wall`: words and photographs, with palm shadows moving over them) and wide openings onto the model.
-- **The muggu** opens the site, stands in the plaza of the model and draws itself beside a confirmed booking. It follows the true rule (`muggu.js`), so it always closes.
-- **Enquiries go through WhatsApp:** the visit form and "Ask about this flat" open a filled-in message; email is only a fallback.
-- **Status is a sun:** full for ready, half for under construction, a ring for launching soon.
+- **Light and colour:** limewash plaster and tamala green under the hour's own sky. By day ink `#0f231d` on warm white slabs, after dark cream on deep green; the two cross over together (`data-sky`, registered colour properties). Turmeric `#e0a526` for the main button and the chosen thing.
+- **The first screen:** words in cream on the dark water, and one light card, "Flats available", that leads to the board of each project with the size already picked. On a phone the card gives way to the picture and a link.
+- **Type:** Anek Latin only, extra condensed and heavy for names, normal width for text. A few words are in Telugu, drawn as outlines.
+- **Slabs and prints:** words that need a ground sit on plain slabs that stand clear of the page, with a deep soft shadow; photographs are prints set down a little askew. No glass.
+- **Project pages** alternate limewashed walls (`.wall`: words and photographs, with the muggu large and faint on them) and wide openings onto the model.
+- **The muggu** opens the site, stands in the plaza in front of the house and draws itself beside a confirmed booking. It follows the true rule (`muggu.js`), so it always closes.
+- **Enquiries go through WhatsApp:** the visit form and "Ask about 6D on WhatsApp" open a filled-in message; email is only a fallback.
+- **Status is a ring:** full with a tick for ready, part full for under construction, empty for launching soon.
 
-Earlier looks are one step away: tags `before-revamp`, `before-revamp-2` and `before-revamp-3` (the film-in-letters home page with serif headings).
+Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings) and `before-revamp-4` (the name lying on the ground at sunrise, the sun slider).
 
 ## How to check a change
 

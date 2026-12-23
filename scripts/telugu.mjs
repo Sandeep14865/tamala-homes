@@ -1,9 +1,9 @@
-// Draws the few Telugu words the site sets large as outlines, so nobody downloads a 140 KB font for three words.
+// Draws the few Telugu words the site sets large as outlines, so nobody downloads a 140 KB font for two words.
 // Run: node scripts/telugu.mjs
 import * as fontkit from 'fontkit';
 import { writeFileSync } from 'node:fs';
 const font = fontkit.openSync('node_modules/@fontsource-variable/anek-telugu/files/anek-telugu-telugu-standard-normal.woff2').getVariation({ wght: 600, wdth: 100 });
-const WORDS = { morning: 'శుభోదయం', night: 'శుభ రాత్రి', guntur: 'గుంటూరు' };
+const WORDS = { welcome: 'స్వాగతం', again: 'మళ్ళీ కలుద్దాం' };
 const out = {};
 for (const [k, text] of Object.entries(WORDS)) {
   const run = font.layout(text); let x = 0, d = '', x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const n = v => Math.round(v);

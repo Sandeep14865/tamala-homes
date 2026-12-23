@@ -1,23 +1,36 @@
-// The camera's script for each page: where it looks from at each point of the scroll, and what hour it is there.
+// The camera's script for each page: where it looks from at each point of the scroll, and in what light.
 // x, y, z what it looks at (metres; the name stands in the south, the projects in order up the road north), yaw the bearing
 // it looks from, pitch how far above, w how many metres fit across the screen, sx and sy where the subject sits on the
-// screen. hour: r, n and s are sunrise, noon and sunset today. p holds what a tall screen does differently; its fit stands
-// the subject in the height the words leave free (stage.js), so there sy is worked out and w is only the closest it may be.
-import { AT } from './world/places.js';
+// screen. hour is the light of the scene: r, n and s are sunrise, noon and sunset. p holds what a tall screen does differently; its fit stands
+// the subject in the height the words leave free (stage.js), so there sy is worked out and w is only the closest it may be. A shot marked
+// pass is only flown through: nobody who asked for less motion is left standing there.
+import { AT, FLOORS } from './world/places.js';
 
-// the name is built longer for a tall screen; when that phone is then turned on its side, the camera stands back to hold it all
-const back = tall => (!tall && AT.letters[1] > 380 ? 1.45 : 1);
+// the house that is the name has twice the floors on a tall screen; when that phone is then turned on its side, the camera stands back to hold it all
+const [NX, NZ] = AT.letters, [GX, GY] = AT.gate, TWICE = FLOORS > 8, back = tall => (!tall && TWICE ? 1.9 : 1), D = Math.PI / 180;
+// a shot told the other way round: where the camera is, and what it looks at. The same on every shape of screen, so it can pass through a
+// gap. h alone says how far back that is; w is what then fits across, a little less, so that the way there from a shot told by w is even
+const wide = () => Math.min(2.3, innerWidth / (document.querySelector('.world')?.clientHeight || innerHeight));
+const from = ([cx, cy, cz], [x, y, z], fov) => { const d = Math.hypot(cx - x, cy - y, cz - z), h = 2 * d * Math.tan((fov * D) / 2); return { x, y, z, yaw: Math.atan2(cx - x, cz - z) / D, pitch: Math.asin((cy - y) / d) / D, w: h * wide() * 0.98, h, fov }; };
+// the name at night, at the end of every page
+const LAST = K => [
+  { beat: 'foot', from: 'enter', t: 0.62, x: NX, y: 14 * K, z: NZ, yaw: -9, pitch: 4, w: 190, h: 112 * K, sx: 0, sy: 0.12, hour: 's3', r: 105, tilt: 0.1, near: 0.95, thick: 900, p: { fov: 56, y: 30, w: 134, pitch: 4, yaw: -9, sy: 0.12 } },
+  { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 2.4, w: 170, h: 104 * K, sy: 0.07, p: { w: 128, yaw: 0, sy: 0.1 } },
+];
 
 export const home = tall => {
-  const L = AT.letters[1], P = AT.plaza[1], K = back(tall);
+  const K = back(tall), F = tall ? [56, 56, 56, 56, 56, 48, 40] : [36, 42, 46, 42, 32, 32, 32], up = TWICE ? 1.9 : 1;
   return [
-    { beat: 'hero', t: 0, x: 4, y: 0, z: L + 6, yaw: 0, pitch: 57, w: 640, h: 402 * K, sy: -0.062, hour: 'r2.35', hand: 1, r: 330, tilt: 0.45, mist: 0.35, birds: 1, p: { fov: 44, x: 2, w: 506, h: 640, pitch: 63, sy: -0.165, r: 400, fit: ['.hero', 0.72, 0.03] } },
-    { beat: 'hero', t: 0.62, w: 600, h: 370 * K, pitch: 54, p: { w: 490, pitch: 61 } },
-    { beat: 'dive', t: 0.02, h: 0, x: 16, z: P - 26, pitch: 31, w: 270, sy: 0, hand: 0, hour: 'r2.6', r: 240, tilt: 0.7, p: { w: 210, pitch: 33, sy: 0.1 } },
-    { beat: 'dive', t: 0.3, x: 16, y: 11, z: P - 96, pitch: 10, w: 118, sy: 0.16, hour: 'r2.75', r: 150, thick: 520, near: 1.1, p: { w: 74, pitch: 11, sy: 0.17 } },
-    { beat: 'dive', t: 0.62, x: 10, y: 14, z: 128, yaw: -5, pitch: 9, w: 116, sy: 0.18, hour: 'r2.95', p: { w: 74, sy: 0.18 } },
-    { beat: 'dive', t: 0.98, x: 6, y: 17, z: 64, yaw: -16, pitch: 10, w: 128, sy: 0.14, hour: 'r3.15', birds: 0, p: { w: 84 } },
-    { beat: 'p0', t: 0.12, x: 62, y: 15, z: 34, yaw: -37, pitch: 13, w: 112, sx: 0.17, sy: 0.01, beside: [0.157, 0.157], hour: 'r3.4', r: 90, thick: 620, near: 1, p: { w: 62, sx: 0, pitch: 15, fit: ['.side', 0.72, 0.035] } },
+    { beat: 'hero', t: 0, x: NX, y: 14 * K, z: NZ, yaw: 0, pitch: 2.4, w: 150, h: 105 * K, sy: 0, hour: 'r-0.3', r: 105, tilt: 0.1, mist: 0.35, near: 0.9, thick: 900, birds: 1, kites: 1, p: { fov: 56, y: 30, w: 128, h: (128 / wide()) * 0.98, pitch: 2.4, sy: -0.02 } },
+    // over the pool and the muggu, through the O, and out over the town in the morning
+    { beat: 'hero', t: 1, ...from([GX + 13, 15 * up, tall ? 478 : 446], [GX + 4, GY, 306], F[0]), sy: 0, r: 110 },
+    { beat: 'dive', from: 'enter', t: 0.2, ...from([GX + 1, TWICE ? 17 : 8.4, 382], [GX, GY, 268], F[1]), hour: 'r-0.28', r: 120 },
+    { beat: 'dive', t: 0, pass: 1, ...from([GX, GY - 0.5, 339], [GX, GY - 0.8, 226], F[2]), hour: 'r-0.2', kites: 0 },
+    { beat: 'dive', t: 0.1, pass: 1, ...from([GX, GY + 0.2, 316], [GX, GY - 1.5, 204], F[3]), hour: 'r1.9', mist: 0.6 },
+    { beat: 'dive', t: 0.3, ...from([GX, GY + 7, 292], [16, 9, 171], F[4]), sy: 0.16, hour: 'r2.75', r: 150, tilt: 0.7, thick: 520, near: 1.1, mist: 0.5 },
+    { beat: 'dive', t: 0.62, ...from([-1, tall ? 40 : 34, 252], [10, 14, 128], F[5]), sy: 0.18, hour: 'r2.95' },
+    { beat: 'dive', t: 0.98, ...from([-34, tall ? 52 : 42, 196], [6, 17, 64], F[6]), sy: 0.14, hour: 'r3.15', birds: 0 },
+    { beat: 'p0', t: 0.12, x: 62, y: 15, z: 34, yaw: -37, pitch: 13, w: 112, h: 0, fov: 32, sx: 0.17, sy: 0.01, beside: [0.157, 0.157], hour: 'r3.4', r: 90, thick: 620, near: 1, p: { w: 62, sx: 0, pitch: 15, fit: ['.side', 0.72, 0.035] } },
     { beat: 'p0', t: 0.88, yaw: -17, pitch: 16, w: 118, hour: 'r4', p: { w: 66 } },
     { beat: 'p1', t: 0.14, rest: 1, x: 66, y: 21, z: -334, yaw: -42, pitch: 11, w: 168, sx: 0.17, beside: [0.23, 0.2], hour: 'r4.5', r: 120, p: { w: 104, sx: 0, pitch: 14, fit: ['.side', 0.62, 0.025] } },
     { beat: 'p1', t: 0.88, yaw: -18, pitch: 15, w: 176, beside: [0.225, 0.232], hour: 'n-1', p: { w: 108 } },
@@ -46,20 +59,19 @@ export const home = tall => {
     { beat: 'town', t: 0.94, yaw: -4, pitch: 54, hour: 's0.95' },
     { beat: 'visit', t: 0.1, x: -16, y: 24, z: -716, yaw: 24, pitch: 7, w: 112, h: 0, sx: 0.2, sy: 0, way: 0, hour: 's1.5', r: 110, thick: 620, near: 1, p: { w: 74, sx: 0, sy: -0.17, pitch: 9 } },
     { beat: 'visit', t: 1, yaw: 13, w: 104, hour: 's2' },
-    { beat: 'foot', from: 'enter', t: 0.62, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, h: 430 * K, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 522, x: 2, pitch: 58, sy: 0.12, fov: 44 } },
-    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400 * K, sy: 0.07, p: { w: 506, pitch: 62, sy: 0.1 } },
+    ...LAST(K),
   ];
 };
 
-// a project's own page: its towers at an hour that suits them, then the same towers after dark with the free flats lit,
-// the flat with its sun, and the name at night
+// a project's own page: its towers at an hour that suits them, then the same towers after dark with the available flats lit,
+// the flat with its rooms, and the name at night
 const HERO = {
   arundelpet: { a: { x: 62, y: 15, z: 34, yaw: -40, pitch: 9, w: 108, beside: [0.162, 0.16], hour: 'r1.5', r: 90 }, b: { yaw: -26, pitch: 13, w: 98, beside: [0.17, 0.182], hour: 'r2.2' }, night: { x: 62, y: 15, z: 34, w: 92, r: 80 }, tall: [57, 52, 60], hero: [0.8, 0.03], fit: [0.62, -0.025], visit: { yaw: [16, 4], avail: 0, w: 84 } },
   'amaravati-road': { a: { x: 66, y: 23, z: -334, yaw: -44, pitch: 8, w: 168, beside: [0.226, 0.192], hour: 'n-1.6', r: 120, rest: 1 }, b: { yaw: -28, pitch: 12, w: 154, beside: [0.26, 0.247], hour: 'n-0.6' }, night: { x: 66, y: 22, z: -334, w: 138, r: 110 }, tall: [104, 95, 92], hero: [0.63, 0.04], fit: [0.55, 0], visit: { yaw: [-31, -20], avail: 0.75, w: 150 } },
   gorantla: { a: { x: -16, y: 22, z: -712, yaw: -30, pitch: 8, w: 206, beside: [0.34, 0.27], hour: 's-2', r: 150, build: 0, lines: 1 }, b: { yaw: -12, pitch: 11, w: 190, beside: [0.362, 0.342], hour: 's-0.9', build: 1, lines: 0, rise: 50 }, night: { x: -14, y: 25, z: -716, w: 226, r: 160 }, tall: [128, 118, 151], hero: [0.55, -0.005], fit: [0.42, -0.01], visit: { yaw: [24, 13], avail: 0, w: 112, x: -16, y: 24, r: 110 } },
 };
 export const project = key => tall => {
-  const H = HERO[key], L = AT.letters[1], V = H.visit, K = back(tall);
+  const H = HERO[key], V = H.visit, K = back(tall);
   return [
     { beat: 'phero', t: 0, ...H.a, sx: 0.17, sy: 0.02, tilt: 0.7, thick: 620, near: 1, kites: key === 'gorantla' ? 1 : 0, p: { w: H.tall[0], sx: 0, pitch: H.a.pitch + 3, fit: ['.side', ...H.hero] } },
     { beat: 'phero', t: 1, ...H.b, p: { w: H.tall[1], pitch: H.b.pitch + 3 } },
@@ -72,9 +84,8 @@ export const project = key => tall => {
     // the same project later in the evening
     { beat: 'visit', t: 0, x: V.x ?? H.night.x, y: V.y ?? H.night.y, yaw: V.yaw[0], pitch: 7, w: V.w, fov: 32, sx: 0.2, sy: 0, study: 0, out: 0, avail: V.avail, orbit: 0, r: V.r || H.night.r, tilt: 0.6, hour: 's1.5', p: { w: V.w * 0.66, sx: 0, sy: -0.17, pitch: 9, yaw: V.yaw[0] } },
     { beat: 'visit', t: 1, yaw: V.yaw[1], hour: 's2', p: { yaw: V.yaw[1] } },
-    { beat: 'foot', from: 'enter', t: 0.62, rest: 0, avail: 0, x: 4, y: 0, z: L + 6, yaw: -8, pitch: 48, w: 660, h: 430 * K, sx: 0, sy: 0.12, hour: 's3', r: 330, tilt: 0.45, p: { w: 522, x: 2, pitch: 58, sy: 0.12, fov: 44, yaw: -8 } },
-    { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400 * K, sy: 0.07, p: { w: 506, pitch: 62, sy: 0.1, yaw: 0 } },
+    { ...LAST(K)[0], rest: 0, avail: 0 }, LAST(K)[1],
   ];
 };
 // the plain pages stand in front of the sleeping town
-export const quiet = (tall, K = back(tall)) => [{ beat: 'doc', t: 0, x: 30, y: 0, z: -40, yaw: 12, pitch: 30, w: 620, hour: 's-1', tilt: 0.8, thick: 500, near: 0.6, r: 420 }, { beat: 'doc', t: 1, hour: 's-0.8' }, { beat: 'foot', from: 'enter', t: 0.6, x: 4, z: AT.letters[1] + 6, yaw: -8, pitch: 48, w: 660, sy: 0.12, hour: 's3', near: 0.95, thick: 700, r: 330, tilt: 0.45, p: { w: 522, x: 2, pitch: 58, fov: 44 } }, { beat: 'foot', from: 'enter', t: 1, yaw: 0, pitch: 56, w: 600, h: 400 * K, sy: 0.07, p: { w: 506, pitch: 62 } }];
+export const quiet = (tall, K = back(tall)) => [{ beat: 'doc', t: 0, x: 30, y: 0, z: -40, yaw: 12, pitch: 30, w: 620, hour: 's-1', tilt: 0.8, thick: 500, near: 0.6, r: 420 }, { beat: 'doc', t: 1, hour: 's-0.8' }, ...LAST(K)];

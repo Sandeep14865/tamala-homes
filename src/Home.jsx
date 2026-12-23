@@ -1,55 +1,63 @@
-// The home page is one day in Guntur: the name at sunrise, three projects through the morning, a tower built by noon, a flat
-// opened in the afternoon, the garden before sunset, the whole town at dusk, a visit booked at night.
+// The home page is one day in Guntur: the name as a house full of people, a flight through its O into the morning, three
+// projects, a tower built by noon, a flat opened in the afternoon, the garden, the whole town at dusk, a visit booked at night.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useTransform } from 'framer-motion';
-import { Link, Arrow, EASE, useReady } from './lib.jsx';
+import { Link, Arrow, EASE, useReady, tick } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
 import { Visit, Footer, Photo, gmaps } from './components.jsx';
-import { SunTool, Rooms } from './suntool.jsx';
+import { RoomTool, Rooms } from './rooms.jsx';
 import { useStage } from './World.jsx';
 import { stage, direct } from './world/stage.js';
 import { AT } from './world/places.js';
-import { clock } from './world/sun.js';
 import { home } from './scripts.js';
-import { MAP } from './data.js';
+import { MAP, UNIT_TYPES, flatsFor } from './data.js';
 import { PAGES, ORDER, STAGES, AMENITIES } from './content.js';
 
 const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'], ['Flats', '#flats', 'flat'], ['Amenities', '#amenities', 'life'], ['Locations', '#map', 'town']];
 
-/* ---------- sunrise ---------- */
-// on the first scene the pointer is the sun: a small light rides under it and the shadows of the city follow
-function HandSun() {
-  const ref = useRef(null), live = useStage(s => s.state) === 'live';
-  useEffect(() => {
-    if (!live || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    let x = innerWidth * 0.7, y = innerHeight * 0.3;
-    return stage.onFrame((out, p) => { const el = ref.current; if (!el) return; const tx = (stage.pointer[0] * 0.5 + 0.5) * innerWidth, ty = (stage.pointer[1] * 0.5 + 0.5) * innerHeight; x += (tx - x) * 0.16; y += (ty - y) * 0.16; const on = stage.opened && performance.now() - stage.seen < 5000 ? Math.min(1, p.hand) : 0; el.style.opacity = on; if (on > 0.01) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; });
-  }, [live]);
-  return <i className="handsun" ref={ref} aria-hidden="true" />;
+/* ---------- the first screen: the name, standing by the water with every flat lived in (world/homes.js) ---------- */
+// what most people come for, answered at once: how many flats of a size are available, and where
+const LEFT = Object.fromEntries(ORDER.map(k => [k, Object.fromEntries([2, 3].map(b => [b, flatsFor(k).filter(f => f.status === 'available' && f.bhk === b).length]))]));
+function Finder() {
+  const [bhk, setBhk] = useState(3), area = UNIT_TYPES.find(u => u.bhk === bhk).area.toLocaleString('en-IN');
+  return (
+    <div className="slab finder">
+      <div className="finder__top">
+        <h2>Flats available<span className="num">{area} sq ft each</span></h2>
+        <div className="seg" role="group" aria-label="Size of the flat">{[2, 3].map(b => <button key={b} type="button" aria-pressed={bhk === b} onClick={() => { if (b !== bhk) tick(); setBhk(b); }}>{b} BHK</button>)}</div>
+      </div>
+      <ul>{ORDER.map((k, i) => (
+        <li key={k}><Link className="finder__row" to={`/projects/${k}#availability`} onClick={() => { stage.ask = bhk; }}>
+          <span className={`state state--${i}`} aria-hidden="true" /><span className="finder__name"><b>{PAGES[k].short}</b> {PAGES[k].status}</span>
+          <span className="finder__n num"><AnimatePresence mode="popLayout" initial={false}><motion.b key={bhk} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.32, ease: EASE, delay: i * 0.05 }}>{LEFT[k][bhk]}</motion.b></AnimatePresence><span className="sr-only"> {LEFT[k][bhk] === 1 ? 'flat' : 'flats'} of {bhk} BHK</span></span><Arrow />
+        </Link></li>))}</ul>
+    </div>
+  );
 }
 function Hero() {
   const ready = useReady(), calm = useReducedMotion(), first = useRef(!stage.opened).current;
   // the words come while the camera is still rising on the first visit, sooner on the way back, and at once where nothing flies
-  const wait = calm || stage.state === 'none' ? 0 : first ? 1.9 : 0.7;
+  const wait = calm || stage.state === 'none' ? 0 : first ? 2.1 : 1.2;
   const show = d => ({ initial: { opacity: 0, y: 26 }, animate: ready ? { opacity: 1, y: 0 } : {}, transition: { duration: 1, ease: EASE, delay: d } });
   return (
     <Beat id="hero" h={1.6} className="beat--hero" label="hero-h">
-      <Show from={0} to={0.42} className="hero wrap">
-        <motion.h1 id="hero-h" {...show(wait)}><span className="sr-only">Tamala Homes: </span>2 and 3 BHK apartments in Guntur</motion.h1>
-        <motion.p className="hero__sun" {...show(wait + 0.5)}>The sun came up here at {clock(stage.day.rise)} today. <span className="only-fine">Move your pointer to move it.</span></motion.p>
-        <motion.div {...show(wait + 0.25)}><a className="btn" href="#visit">Book a site visit<Arrow /></a></motion.div>
+      <Show from={0} to={0.4} className="hero wrap">
+        <div className="hero__say">
+          <motion.h1 id="hero-h" {...show(wait)}><span className="sr-only">Tamala Homes: </span>2 and 3 BHK apartments in Guntur</motion.h1>
+          <motion.div className="hero__go" {...show(wait + 0.2)}><a className="btn" href="#visit">Book a site visit<Arrow /></a><a className="link" href="#projects">See the projects</a></motion.div>
+        </div>
+        <motion.div className="hero__find" {...show(wait + 0.45)}><Finder /></motion.div>
       </Show>
-      <HandSun />
     </Beat>
   );
 }
 
-/* ---------- down between the letters and up the road ---------- */
+/* ---------- over the water, through the O of the name, and out over the town ---------- */
 function Dive() {
   return (
     <Beat id="dive" h={2.8} className="beat--dive" label="promise-h">
-      <Show from={0.2} to={0.5} className="skytext"><h2 id="promise-h" className="stretch">We build only in Guntur</h2></Show>
+      <Show from={0.2} to={0.5} className="skytext"><h2 id="promise-h">We build only in Guntur</h2></Show>
       <Show from={0.62} to={0.93} className="skytext skytext--small">
         <p>Every flat is handed over with its approved plan, its title papers and one person at our office who answers your calls until the last key is given.</p>
       </Show>
@@ -66,7 +74,7 @@ function ProjectScene({ k, i }) {
       {i === 0 && <Show from={0} to={0} edge={0.07} className="skytext skytext--intro"><h2>Three projects.<br />{['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>}
       <Show from={i ? 0.08 : 0.16} to={0.92} className="side wrap">
         <p className={`state state--${i}`}>{p.status}</p>
-        <h3 id={`p-${k}`} className="name stretch">{p.short}</h3>
+        <h3 id={`p-${k}`} className="name">{p.short}</h3>
         <p className="side__say">{p.card}</p>
         <dl className="factline"><div><dt>Flats</dt><dd>{fact('Flats')}</dd></div><div><dt>{fact('Towers') ? 'Towers' : 'Tower'}</dt><dd>{fact('Towers') || fact('Tower')}</dd></div><div><dt>Sizes</dt><dd>{fact('Sizes')}</dd></div></dl>
         <div className="side__go">
@@ -102,14 +110,14 @@ function Steps() {
 }
 const Build = () => <Beat id="build" name="build" h={3.6} stop={0.08} className="beat--side" label="build-h"><Mist /><Steps /></Beat>;
 
-/* ---------- afternoon: a flat slides out of the tower, and the sun can be moved ---------- */
+/* ---------- a flat slides out of the tower, and can be looked at room by room ---------- */
 function Flat() {
   return (
     <Beat id="flat" name="flats" h={3.4} stop={0.46} className="beat--side beat--flat" label="flat-h">
       <Mist to={0.26} />
       <Show from={0.03} to={0.27} className="side wrap"><h2 className="lift">One flat, taken out of the tower</h2></Show>
       <Rooms beat="flat" />
-      <Show from={0.4} to={0.88} rise={30} className="tool"><SunTool head="Watch the sun cross your flat" id="flat-h" /></Show>
+      <Show from={0.4} to={0.88} rise={30} className="tool"><RoomTool id="flat-h" /></Show>
     </Beat>
   );
 }

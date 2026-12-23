@@ -55,7 +55,8 @@ export function Link({ to, children, onClick, ...rest }) {
       const u = new URL(full(to), location.href);
       if (u.origin !== location.origin) return;
       if (u.pathname.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '') && u.hash) return;   // same-page anchor: the browser scrolls
-      e.preventDefault(); navigate(strip(u.pathname) + u.hash);
+      // the smooth scrolling listens on the window for links to a section: this one belongs to the next page, it is not here yet
+      e.preventDefault(); e.nativeEvent.stopPropagation(); navigate(strip(u.pathname) + u.hash);
     }}>{children}</a>
   );
 }

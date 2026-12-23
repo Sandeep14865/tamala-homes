@@ -1,9 +1,10 @@
 // Puts the whole model together and hands back the few things that move: the build, the crane, the flat that slides out,
 // the traffic, the train, birds and kites.
-import { Mesh, Group, InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, CanvasTexture, LineSegments, BufferGeometry, BufferAttribute, ShaderMaterial, DoubleSide, NoBlending, BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { Mesh, Group, InstancedMesh, CustomBlending, SrcAlphaFactor, ZeroFactor, OneFactor, InstancedBufferAttribute, Matrix4, Quaternion, Vector3, Vector4, CanvasTexture, LineSegments, BufferGeometry, BufferAttribute, ShaderMaterial, DoubleSide, NoBlending, BoxGeometry, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { K, Mesher, rng } from './mesher.js';
-import { U, plaster, pane, drawn, depthOf, heightOf } from './materials.js';
+import { U, CLEAR, plaster, pane, pool, drawn, depthOf, heightOf } from './materials.js';
 import { buildCity, AT, roadGap } from './city.js';
+import { FLOORS } from './places.js';
 import { treeShape, palmShape, plant, sky, lampLight } from './flora.js';
 import { tower, plot, crane, outline, topOf, STILT, FH, TW, TD } from './towers.js';
 import { garden, person } from './garden.js';
@@ -15,14 +16,39 @@ export const GOR = [[-66, -716], [-16, -724], [34, -712]], GF = 14, POOL = [-20,
 export const FLAT_FLOOR = 7;                                    // the floor whose flat slides out, on the first Gorantla tower
 const FLOOR_Y = STILT + FLAT_FLOOR * FH;
 
-export async function buildModel(E, { dense = 1, stretch = 1, breathe = async () => {} } = {}) {
+export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}) {
   const panes = { arundelpet: [[]], 'amaravati-road': [[], []], gorantla: [[], [], []] };
   const wall = plaster(), dW = depthOf(wall), hW = heightOf(wall), leaf = plaster({ leaf: true, sway: true, tint: true }), dL = depthOf(leaf), hL = heightOf(leaf), clear = pane();
-  const city = await buildCity({ dense, stretch, breathe });
+  const city = await buildCity({ dense, breathe });
   await breathe();
   const add = (m, o) => { if (m.n) return E.add(new Mesh(m.geometry(), wall), { depth: dW, height: hW, ...o }); };
   E.add(new Mesh(city.ground.geometry(), wall));
-  city.chunks.forEach(m => add(m)); const nameMesh = add(city.name); add(city.strings, { depth: null, height: null });
+  city.chunks.forEach(m => add(m));
+  /* ---- the house that is the name, and everything the pool in front of it mirrors ---- */
+  const H = city.house, inside = plaster({ city: false, home: true }); U.uHome.value.set(AT.letters[1], 5.2, 0, 0);
+  add(H.shell, { mirrored: true }); add(H.line, { depth: null, height: null, mirrored: true }); add(city.front, { height: null, mirrored: true });
+  E.add(new Mesh(H.rooms.geometry(), inside), { mirrored: true });
+  { const t = new Mesh(H.cast.geometry(), dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; E.casters.add(t); }
+  const [wx, wz0, ww, wz1] = AT.pool, wet = { uRing: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, -99, 0)) }, uDeep: { value: new Vector3(0.035, 0.07, 0.085) }, uBank: { value: wz0 } }, water = new Mesh(new PlaneGeometry(ww * 2, wz1 - wz0), pool(wet)); water.rotation.x = -Math.PI / 2; water.position.set(wx, 0.3, (wz0 + wz1) / 2); E.scene.add(water); E.water.y = 0.3;
+  // people out for a walk on the forecourt, two by two, and small lamps set afloat on the pool, as it is done here in the month of Karthika
+  const strollers = [], walk = rng(41), WAY = [[AT.plaza[0], AT.plaza[1], 27.5, 23.4], [78, 361, 27, 17], [-37, 362, 22, 15], [104, 360, 26, 20]];
+  ['#e0a526', '#2f6b52', '#c9594a', '#4a6f7c', '#f1ece0', '#7a4a63'].forEach((cloth, k) => {
+    const m = new Mesher(260); person(m, 0, 0, 0, 0, { cloth }); const im = new InstancedMesh(m.geometry(), wall, 4); im.frustumCulled = false;
+    for (let i = 0; i < 4; i++) { const pair = (i * 6 + k) >> 1, q = (pair * 0.37) % 1; strollers.push({ im, i, w: WAY[pair % 4], a: q * 40 + (k % 2) * 0.035, v: (0.8 + 0.5 * ((pair * 0.61) % 1)) * (pair % 3 ? 1 : -1), side: k % 2 ? 0.45 : -0.45, beat: walk() * 6 }); }
+    E.add(im, { depth: dW, mirrored: true }); for (const t of [im.userData.caster, im.userData.mirror]) t.frustumCulled = false;
+  });
+  const afloat = [], glowM = new ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, vertexShader: 'attribute vec2 q; varying vec2 vQ; void main() { vQ = q; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 vQ; uniform float uNight, uTime; void main() { float d = max(0., 1. - length(vQ)); gl_FragColor = vec4(1., .6, .24, d * d * d * 1.05 * uNight); }' });
+  for (let g = 0; g < 4; g++) {
+    const m = new Mesher(3000), gp = [], gq = [], gi = [], big = FLOORS > 8 ? 1.7 : 1;
+    for (let i = 0; i < 9; i++) {
+      const x = wx + (((i + 0.2 + walk() * 0.6) / 9) * 2 - 1) * 84 + (g - 1.5) * 4.6, z = wz0 + 7 + (g * 0.8 + walk()) * (FLOORS > 8 ? 40 : 17), s = (0.85 + walk() * 0.3) * big;
+      m.at(x, z, walk() * 6, 0.3).ink('#4f7f58').cyl(0, 0, 0, 0.58 * s, 0.07 * s, { seg: 9, r1: 0.7 * s }); for (let k = 0; k < 8; k++) m.ink(k % 2 ? '#ec8d22' : '#e0a526').ball(Math.cos(k * 0.785) * 0.45 * s, 0.13 * s, Math.sin(k * 0.785) * 0.45 * s, 0.17 * s, { seg: 5, rings: 3 });
+      m.ink('#b06a52').cyl(0, 0.07 * s, 0, 0.2 * s, 0.16 * s, { seg: 7, r1: 0.27 * s }).ink('#ffc774', K.LAMP, 0.7).ball(0, 0.44 * s, 0, 0.13 * s, { sy: 1.9, seg: 6, rings: 5 });
+      const b = gp.length / 3, r = 4.2 * s; for (const [u, v] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { gp.push(x + u * r, 0.33, z + v * r); gq.push(u, v); } gi.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    const mesh = new Mesh(m.geometry(), wall), gg = new BufferGeometry(); gg.setAttribute('position', new BufferAttribute(new Float32Array(gp), 3)); gg.setAttribute('q', new BufferAttribute(new Float32Array(gq), 2)); gg.setIndex(gi);
+    const pools = new Mesh(gg, glowM); pools.frustumCulled = mesh.frustumCulled = false; pools.renderOrder = 2; mesh.add(pools); E.add(mesh, { mirrored: true }); mesh.userData.mirror.frustumCulled = false; afloat.push(mesh);
+  }
   await breathe();
 
   /* ---- Arundelpet: finished and lived in ---- */
@@ -95,9 +121,10 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   /* ---- trees, palms, sky, lamps ---- */
   const near = t => roadGap(t[0], t[2]) < 46 && Math.abs(t[0]) < 190 || Math.hypot(t[0] - cx, t[2] - cz) < 130 || Math.hypot(t[0] - ax, t[2] - az) < 60;
   for (const [list, shape] of [[city.trees, treeShape], [city.palms, palmShape]]) for (const far of [false, true]) for (const im of plant(list.filter(t => near(t) !== far), shape(far).geometry(), leaf)) E.add(im, { depth: dL, height: far ? hL : null });
+  for (const [list, shape] of [[city.frontTrees, treeShape], [city.frontPalms, palmShape]]) for (const im of plant(list, shape(false).geometry(), leaf)) E.add(im, { depth: dL, mirrored: true });
   for (let i = 0; i < 26; i++) { const e = i / 26 * 6.283; city.lamps.push([cx + Math.cos(e) * 60, cz + Math.sin(e) * 52, 12, 0.7]); }
   for (const [x, z] of [[POOL[0] - 33, POOL[1] - 3], [POOL[0] + 24, POOL[1]], [ax - 20, az], [bx, bz + 20], ...GOR]) city.lamps.push([x, z, 22, 0.8]);
-  E.lamps.add(lampLight(city.lamps)); E.scene.add(sky());
+  E.lamps.add(lampLight(city.lamps)); { const above = sky(); E.scene.add(above); const t = new Mesh(above.geometry, above.material); t.frustumCulled = false; t.renderOrder = -10; E.under.add(t); }
   const tex = new CanvasTexture(paintMuggu(1024, muggu(9, { wall: (i, j, s) => (i === 4 && (s === 0 || s === 2) && j % 2 === 0) || (j === 4 && (s === 1 || s === 3) && i % 4 === 2) }))); tex.flipY = false; tex.anisotropy = 8; U.uMuggu.value = tex; U.uMugguAt.value.set(AT.plaza[0], AT.plaza[1], 1 / 40, 1);
   await breathe();
 
@@ -139,7 +166,7 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const kg = new BufferGeometry(); kg.setAttribute('position', new BufferAttribute(new Float32Array(kv), 3)); kg.setAttribute('col', new BufferAttribute(new Float32Array(kc), 3)); kg.setAttribute('q', new BufferAttribute(new Float32Array(kq), 4));
   const fly = { uKites: { value: 0 }, uKAt: { value: new Vector3(-40, 60, -640) } };
   const kites = new Mesh(kg, new ShaderMaterial({ uniforms: { ...U, ...fly }, side: DoubleSide, vertexShader: 'attribute vec3 col; attribute vec4 q; uniform float uTime, uKites; uniform vec3 uKAt; varying vec3 vC; varying float vD; void main() { vC = col; float t = uTime * (.35 + .2 * q.x) + q.w * 2.; vec3 c = uKAt + vec3((q.x - .5) * 190. + sin(t) * 7., q.y * 34. + sin(t * 1.7) * 4. - (1. - uKites) * 60., (q.z - .5) * 130. + cos(t * .8) * 6.); float a = sin(t * 2.1) * .5, s = 1.9 + q.y; vec3 p = position * s; p.x += sin(uTime * 5. + p.y) * .12 * max(0., -p.y); p.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xy; vec4 v = viewMatrix * vec4(c, 1.); v.xyz += p; vD = -v.z; gl_Position = projectionMatrix * v; }',
-    fragmentShader: 'varying vec3 vC; varying float vD; uniform vec3 uFog; uniform float uKites, uNight; void main() { if (uKites < .02) discard; gl_FragColor = vec4(mix(vC * (1. - .75 * uNight), uFog, clamp(vD / 1500., 0., .7)), 0.); }' }));
+    fragmentShader: 'varying vec3 vC; varying float vD; uniform vec3 uFog; uniform float uKites, uNight, uDawn; void main() { if (uKites < .02) discard; gl_FragColor = vec4(mix(vC * (1. - .75 * uNight * (1. - .8 * uDawn)), uFog, clamp(vD / 1500., 0., .7)), 0.); }' }));
   kites.frustumCulled = false; E.scene.add(kites);
 
   /* ---- the way to places, as arcs of light over the city after dark ---- */
@@ -158,10 +185,24 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const TWR = { arundelpet: [[ax + 4, az, 8]], 'amaravati-road': [[bx - 23, bz - 4, 12], [bx + 25, bz - 4, 12]], gorantla: GOR.map(q => [...q, GF]) };
   const st = { uSt: { value: 0 }, uSel: { value: -1 }, uBhk: { value: 0 } }; let stMesh = null, stKey = null;
   const stMat = new ShaderMaterial({ uniforms: { ...U, ...st }, side: DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute vec4 f; varying vec4 vF; varying vec2 vQ; void main() { vF = f; vQ = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec4 vF; varying vec2 vQ; uniform float uSt, uSel, uBhk, uTime; void main() { float on = uBhk < 1. || abs(vF.z - uBhk) < .5 ? 1. : .0, me = abs(vF.x - uSel) < .5 ? 1. : 0.; float r = fract(vF.w * 7.31); vec3 c = vF.y < .5 ? mix(vec3(.98, .68, .25), vec3(.98, .8, .46), r) : vF.y < 1.5 ? vec3(.36, .17, .1) : vec3(.075, .13, .12); float gl = vF.y < .5 ? .5 : vF.y < 1.5 ? .05 : 0.; c *= .82 + .18 * smoothstep(0., .5, vQ.y); c = mix(vec3(.07, .12, .11), c, max(on, me)); gl *= max(on, me); c = mix(c, vF.y < .5 ? vec3(1., .93, .72) : vF.y < 1.5 ? vec3(.62, .31, .17) : vec3(.27, .37, .34), me * .7); gl = mix(gl, 1., vF.y < .5 ? me * .7 : 0.); gl_FragColor = vec4(c, uSt) * vec4(1., 1., 1., 1.); if (uSt > .5) gl_FragColor.a = max(gl, .0); gl_FragColor.rgb = c; }' });
+    fragmentShader: `varying vec4 vF; varying vec2 vQ; uniform float uSt, uSel, uBhk; void main() {
+      float on = uBhk < 1. || abs(vF.z - uBhk) < .5 ? 1. : 0., me = abs(vF.x - uSel) < .5 ? 1. : 0., r = fract(vF.w * 7.31); bool free = vF.y < .5, booked = vF.y < 1.5;
+      vec3 c = free ? mix(vec3(.98, .68, .25), vec3(.98, .8, .46), r) : booked ? vec3(.36, .17, .1) : vec3(.075, .13, .12); float gl = free ? .5 : booked ? .05 : 0.;
+      c *= .82 + .18 * smoothstep(0., .5, vQ.y); c = mix(vec3(.07, .12, .11), c, max(on, me)); gl *= max(on, me);
+      // the chosen flat: a free one burns brighter, a taken one is marked in the colour of its tag and never looks lit
+      c = mix(c, free ? vec3(1., .93, .72) : booked ? vec3(.8, .39, .24) : vec3(.71, .24, .18), me * (free ? .7 : .92)); gl = free ? mix(gl, 1., me * .7) : gl;
+      gl_FragColor = vec4(c, uSt > .5 ? gl : uSt * gl); }` });
   stMat.blending = NoBlending; stMat.transparent = false;
-  const bg0 = new BoxGeometry(1, 1, 1), cage = new Group(), cageFill = new Mesh(bg0, new MeshBasicMaterial({ color: 0xffc94f, transparent: true, opacity: 0.2, depthWrite: false })), cageLine = new LineSegments(new EdgesGeometry(bg0), new LineBasicMaterial({ color: 0xffe9b0 })); cage.add(cageFill, cageLine); cage.visible = false; cage.renderOrder = 7; E.scene.add(cage);
-  const cellOf = (key, tower, floor, unit) => { const [x, z] = TWR[key][tower], w = TW / 2 - 0.4, d = TD / 2 - 0.2; return { x: x + (unit < 'C' ? -1 : 1) * (w / 2 + 0.5), y: STILT + (floor - 0.5) * FH - 0.1, z: z + (unit === 'A' || unit === 'C' ? -1 : 1) * (d / 2 + 0.2), w: w + 0.5, h: FH, d: d + 0.6 }; };
+  // the frame round the chosen flat: bars that never get thinner than two pixels. A free flat stands in clear yellow; a taken one is
+  // hatched over in its own colour, the way a sold flat is struck out on a builder's sheet. What the tower hides shows faintly through it
+  const FRAME = { available: new Vector3(0.878, 0.647, 0.149), booked: new Vector3(0.851, 0.443, 0.29), sold: new Vector3(0.816, 0.282, 0.227) }, frame = { uBox: { value: new Vector3(1, 1, 1) }, uInk: { value: FRAME.available }, uTaken: { value: 0 } };
+  const frameMat = (uA, depthTest) => new ShaderMaterial({ uniforms: { ...frame, uA: { value: uA } }, ...CLEAR, depthTest, vertexShader: 'varying vec3 vO, vF; uniform vec3 uBox; void main() { vO = position * uBox; vF = abs(normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 vO, vF; uniform vec3 uBox, uInk; uniform float uTaken, uA; void main() {
+      vec2 p = vF.x > .5 ? vO.zy : vF.y > .5 ? vO.xz : vO.xy, h = .5 * (vF.x > .5 ? uBox.zy : vF.y > .5 ? uBox.xz : uBox.xy), e = h - abs(p); float px = max(fwidth(p.x), fwidth(p.y)) * 1.1, t = max(.2, px * 2.);
+      float bar = 1. - smoothstep(t - px, t, min(e.x, e.y)), s = (p.x + p.y) / 1.7, w = fwidth(s), hatch = mix(smoothstep(.27 + w, .27 - w, abs(fract(s) - .5)), .5, smoothstep(.3, .7, w));
+      gl_FragColor = vec4(uInk, max(bar, uTaken > .5 ? hatch * .5 + .12 : .13) * uA); }` });
+  const bg0 = new BoxGeometry(1, 1, 1), cage = new Group(); for (const [a, d, o] of [[0.34, false, 7], [1, true, 8]]) { const m = new Mesh(bg0, frameMat(a, d)); m.renderOrder = o; m.frustumCulled = false; cage.add(m); } cage.visible = false; E.scene.add(cage);
+  const cellOf = (key, tower, floor, unit) => { const [x, z] = TWR[key][tower], w = TW / 2 + 1.6, d = TD / 2 + 1.6; return { x: x + (unit < 'C' ? -1 : 1) * (w / 2 + 0.35), y: STILT + (floor - 0.5) * FH - 0.13, z: z + (unit === 'A' || unit === 'C' ? -1 : 1) * (d / 2 + 0.35), w, h: FH + 0.1, d, tx: x, tz: z }; };
   const status = {
     show(key, flats) {
       if (stKey === key) return; if (stMesh) { E.scene.remove(stMesh); stMesh.geometry.dispose(); } stKey = key;
@@ -170,13 +211,13 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
       const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('f', new BufferAttribute(new Float32Array(fa), 4)); geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); geo.setIndex(ix);
       stMesh = new Mesh(geo, stMat); stMesh.frustumCulled = false; stMesh.renderOrder = 1; E.scene.add(stMesh);
     },
-    set(on, flat, i, bhk) { if (stMesh) stMesh.visible = on > 0.3; st.uSt.value = on; st.uSel.value = i; st.uBhk.value = bhk; cage.visible = on > 0.6 && !!flat; if (flat && stKey) { const c = cellOf(stKey, flat.towerIndex, flat.floor, flat.unit); cage.position.set(c.x, c.y, c.z); cage.scale.set(c.w, c.h, c.d); cageFill.material.opacity = flat.status === 'available' ? 0.2 : 0.05; } },   // only a flat you can still buy ever glows, chosen or not
+    set(on, flat, i, bhk) { if (stMesh) stMesh.visible = on > 0.3; st.uSt.value = on; st.uSel.value = i; st.uBhk.value = bhk; cage.visible = on > 0.6 && !!flat; if (flat && stKey) { const c = cellOf(stKey, flat.towerIndex, flat.floor, flat.unit); cage.position.set(c.x, c.y, c.z); cage.scale.set(c.w, c.h, c.d); frame.uBox.value.set(c.w, c.h, c.d); frame.uInk.value = FRAME[flat.status]; frame.uTaken.value = flat.status === 'available' ? 0 : 1; } },
     cell: cellOf,
     // which flat a line of sight meets: the towers are boxes, so this is a small sum rather than a search through the model
     pick(o, d) { let best = null, near = 1e9; (TWR[stKey] || []).forEach(([x, z, floors], t) => { const lo = [x - TW / 2 - 1.6, STILT, z - TD / 2 - 1.6], hi = [x + TW / 2 + 1.6, topOf(floors), z + TD / 2 + 1.6]; let a = 0, b = 1e9; for (let i = 0; i < 3; i++) { let p = (lo[i] - o[i]) / d[i], q = (hi[i] - o[i]) / d[i]; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); } if (a > b || a > near) return; near = a; const px = o[0] + d[0] * (a + 0.4) - x, py = o[1] + d[1] * (a + 0.4), pz = o[2] + d[2] * (a + 0.4) - z; best = { tower: t, floor: Math.min(floors, Math.max(1, 1 + Math.floor((py - STILT) / FH))), unit: px < 0 ? (pz < 0 ? 'A' : 'B') : pz < 0 ? 'C' : 'D' }; }); return best; },
   };
   // a room of the flat, tinted when it is picked from the list; and the door swings for the plan view
-  const mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: 0xe9ab22, transparent: true, opacity: 0.42, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; mark.visible = false; mark.renderOrder = 3; drawer.add(mark);
+  const mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: 0xe0a526, ...CLEAR, opacity: 0.46 })); mark.material.color.setRGB(0.878, 0.647, 0.149); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; mark.visible = false; mark.renderOrder = 3; drawer.add(mark);
 
   // the window that lights when a visit is booked
   const mg = new Mesher(20); mg.ink('#ffb648', K.LAMP).quad([-1.5, -1.25, 0], [1.5, -1.25, 0], [1.5, 1.25, 0], [-1.5, 1.25, 0]); const mine = new Mesh(mg.geometry(), wall); mine.position.set(GOR[1][0] - TW / 4 - 0.3, FLOOR_Y + 2 * FH + 1.3, GOR[1][1] + TD / 2 + 0.06); mine.visible = false; E.scene.add(mine);
@@ -184,10 +225,15 @@ export async function buildModel(E, { dense = 1, stretch = 1, breathe = async ()
   const PINS = { station: AT.station, hospital: AT.hospital, brodipet: AT.brodipet, ring: AT.ring, nh16: AT.nh16 };
 
   return {
-    city, nameMesh, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
+    city, house: H, water, wet, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t), f = flats[3]; drawer.position.set(tx - TW / 2 + f.size.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - f.size.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
-    tick(time, dt) {
+    tick(time, dt, front) {
+      // in front of the house: the walkers and the lamps on the water, only while they can be seen
+      if (front) {
+        for (const w of strollers) { w.a += (w.v * dt) / ((w.w[2] + w.w[3]) / 2); const c = Math.cos(w.a), s = Math.sin(w.a), x = -s * w.w[2] * Math.sign(w.v), z = c * w.w[3] * Math.sign(w.v), l = Math.hypot(x, z); T.compose(P.set(w.w[0] + c * (w.w[2] + w.side), 0.24 + Math.abs(Math.sin(time * 4.6 + w.beat)) * 0.06, w.w[1] + s * (w.w[3] + w.side)), Q.setFromAxisAngle(Y, Math.atan2(x / l, z / l)), S); w.im.setMatrixAt(w.i, T); w.im.instanceMatrix.needsUpdate = true; }
+        afloat.forEach((m, g) => m.position.set(Math.sin(time * 0.05 + g * 1.7) * 3.4, Math.sin(time * 0.9 + g) * 0.03, Math.cos(time * 0.043 + g * 2.1) * 1.5));
+      }
       jib.rotation.y = 0.7 + Math.sin(time * 0.07) * 1.1; jibs[0].rotation.y = 0.4 + Math.sin(time * 0.09) * 1.3; jibs[1].rotation.y = 2.6 + Math.sin(time * 0.08 + 2) * 1.2;
       train.position.x = 760 - ((time * 17 + 520) % 1900);
       for (const c of fleet) {
