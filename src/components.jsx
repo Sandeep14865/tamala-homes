@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { Link, BASE, Arrow, tick, srcSet } from './lib.jsx';
-import { Muggu, SMALL, Te } from './World.jsx';
+import { Muggu, PLAZA, SMALL, Te } from './World.jsx';
 import { stage } from './world/stage.js';
 import { CONTACT } from './data.js';
 import { PAGES, ORDER, HOURS } from './content.js';
@@ -14,6 +14,16 @@ export const gmaps = q => `https://www.google.com/maps/search/?api=1&query=${enc
 export function Photo({ src, alt, pos, sizes = '50vw', tilt = 0, className = '', eager }) {
   const u = `${BASE}/media/img/${src}`;
   return <span className={`print ${className}`} style={{ '--tilt': `${tilt}deg` }}><img src={u} srcSet={srcSet(u)} sizes={sizes} alt={alt} loading={eager ? 'eager' : 'lazy'} style={{ objectPosition: pos }} draggable={false} /></span>;
+}
+
+// a plain stretch of the page between two scenes, with a muggu drawn on it
+export function Wall({ id, label, className = '', children }) {
+  return (
+    <section className={`wall ${className}`} id={id} aria-labelledby={label}>
+      <Drawn m={PLAZA} className="wall__muggu" />
+      <div className="wrap wall__in">{children}</div>
+    </section>
+  );
 }
 
 /* ---------- the visit form ---------- */

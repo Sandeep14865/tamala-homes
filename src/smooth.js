@@ -15,7 +15,7 @@ export function startSmooth() {
     // a jump across the day takes its time, gathering speed and losing it again, so it reads as time passing
     anchors: { duration: 2.4, easing: t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2) },
     // layers with their own scrolling keep it: the phone menu, the photo viewer, the street map, the list of rooms
-    prevent: node => !!(node.closest && node.closest('[data-lenis-prevent], .menu, .lightbox, .gmap, .town__map, .roomlist ul')),
+    prevent: node => !!(node.closest && node.closest('[data-lenis-prevent], .menu, .lightbox, .town__map, .roomlist ul')),
   });
   const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
   requestAnimationFrame(raf);

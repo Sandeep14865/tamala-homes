@@ -1,30 +1,25 @@
-// One project. Plain walls carry the words and the photographs; between them wide openings look onto the live model:
-// the towers in daylight, one flat with its rooms, and the towers after dark, where a lit window is a flat still available.
+// One project. Plain walls carry the words and the photographs; between them wide openings look onto the live model: the towers in
+// daylight, then after dark, where a lit window is a flat still available, the view from a balcony of it, one flat with its rooms and
+// finishes, and the town with the ways to the places people go.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
-import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, useNear, useFocusTrap, Counter } from './lib.jsx';
+import { Link, BASE, Arrow, EASE, FLICK, project as coast, tick, useFocusTrap, Counter } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist } from './beats.jsx';
-import { Visit, Footer, Photo, Drawn, gmaps } from './components.jsx';
+import { Visit, Footer, Photo, Wall } from './components.jsx';
+import { Town } from './town.jsx';
 import { RoomTool, Rooms } from './rooms.jsx';
 import { Availability } from './avail.jsx';
-import { useStage, PLAZA } from './World.jsx';
+import { Sight } from './sight.jsx';
+import { Finish } from './finish.jsx';
+import { useStage } from './World.jsx';
 import { stage, direct } from './world/stage.js';
 import { project as script } from './scripts.js';
-import { PLANS, MAP } from './data.js';
+import { PLANS } from './data.js';
 import { PAGES, ORDER } from './content.js';
 
-const LINKS = [['Floor plans', '#plans', 'plan'], ['Inside', '#gallery', 'gallery'], ['Location', '#location', 'location'], ['Availability', '#availability', 'avail']];
-
-export function Wall({ id, label, className = '', children }) {
-  return (
-    <section className={`wall ${className}`} id={id} aria-labelledby={label}>
-      <Drawn m={PLAZA} className="wall__muggu" />
-      <div className="wrap wall__in">{children}</div>
-    </section>
-  );
-}
+const LINKS = key => [['Availability', '#availability', 'avail'], ['View', '#view', 'sight'], ['Photos', '#gallery', 'gallery'], ['Floor plans', '#plans', 'plan'], ...(key === 'arundelpet' ? [] : [['Finishes', '#finishes', 'finish']]), ['Location', '#location', 'town']];
 
 /* ---------- the flat: its rooms, plus the numbers a buyer compares ---------- */
 function PlanFacts() {
@@ -66,37 +61,29 @@ function Gallery({ page }) {
   const [open, setOpen] = useState(-1), g = page.gallery;
   return (
     <Wall id="gallery" label="gallery-h" className="wall--gallery">
-      <h2 id="gallery-h">Inside a finished flat</h2>
-      <div className="hang"><div className="hang__item"><Film /></div>{g.map(([src, alt], i) => <motion.button key={src} type="button" className="hang__item" onClick={() => setOpen(i)} aria-label={`Open the photograph: ${alt}`} initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.9, ease: EASE, delay: 0.05 * (i % 3) }}><Photo src={src} alt={alt} sizes="(max-width: 700px) 92vw, 46vw" tilt={[1.3, 0.8, -1.1, 1.8, -1.3][i % 5]} /></motion.button>)}</div>
+      <h2 id="gallery-h">{page.galleryH}</h2>
+      <div className={`hang${g.length === 3 ? ' hang--three' : ''}`}>{page.film && <div className="hang__item"><Film /></div>}{g.map(([src, alt], i) => <motion.button key={src} type="button" className="hang__item" onClick={() => setOpen(i)} aria-label={`Open the photograph: ${alt}`} initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.9, ease: EASE, delay: 0.05 * (i % 3) }}><Photo src={src} alt={alt} sizes="(max-width: 700px) 92vw, 46vw" tilt={[1.3, 0.8, -1.1, 1.8, -1.3][i % 5]} /></motion.button>)}</div>
       {createPortal(<AnimatePresence>{open >= 0 && <Lightbox g={g} open={open} setOpen={setOpen} />}</AnimatePresence>, document.body)}
     </Wall>
   );
 }
 
-function Location({ page }) {
-  const box = useRef(null), near = useNear(box), place = `${page.place}, Guntur, Andhra Pradesh`, others = ORDER.filter(k => k !== page.key);
+// after the visit form, so nobody is led to another project before they have seen this one
+function Others({ page }) {
   return (
-    <Wall id="location" label="location-h" className="wall--location">
-      <div className="duo">
-        <div>
-          <h2 id="location-h">Getting around from {page.short}</h2>
-          <p className="lead">Drive times on a weekday morning.</p>
-          <ul className="rows">{MAP.landmarks.map(l => <li key={l.name}><span>{l.name}</span><span className="num">{l.min[page.key]} min</span></li>)}</ul>
-          <p className="visit__links"><a className="link" href={gmaps(place)} target="_blank" rel="noopener">Open in Google Maps<Arrow /></a><a className="link" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`} target="_blank" rel="noopener">Get directions<Arrow /></a></p>
-        </div>
-        <div className="slab gmap" ref={box}>{near && <iframe title={`Google map of ${page.place}, Guntur`} src={`https://www.google.com/maps?q=${page.ll}&z=15&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />}</div>
-      </div>
-      <div className="others"><h2>Our other two projects</h2>{others.map((k, i) => <Link key={k} to={`/projects/${k}`} className="others__one"><Photo src={PAGES[k].cardImg} alt="" pos={PAGES[k].cardPos} sizes="300px" tilt={i ? 2.4 : -2.2} /><span><b>{PAGES[k].short}</b>{PAGES[k].status}</span></Link>)}</div>
+    <Wall id="others" label="others-h" className="wall--others">
+      <div className="others__top"><h2 id="others-h">Our other two projects</h2><Link className="link" to="/#compare">Compare all three</Link></div>
+      <div className="others">{ORDER.filter(k => k !== page.key).map((k, i) => <Link key={k} to={`/projects/${k}`} className="others__one"><Photo src={PAGES[k].cardImg} alt="" pos={PAGES[k].cardPos} sizes="(max-width: 860px) 92vw, 44vw" tilt={i ? 2.4 : -2.2} /><span><b>{PAGES[k].short}</b><span className={`state state--${ORDER.indexOf(k)}`}>{PAGES[k].status}</span><span className="others__say">{PAGES[k].card}</span></span></Link>)}</div>
     </Wall>
   );
 }
 
 export default function Project({ page }) {
   useLayoutEffect(() => { document.title = `${page.name}: ${page.title}`; direct(script(page.key), page.key); }, [page]);
-  const i = ORDER.indexOf(page.key);
+  const i = ORDER.indexOf(page.key), [flat, setFlat] = useState(null);
   return (
     <>
-      <Nav links={LINKS} />
+      <Nav links={LINKS(page.key)} />
       <main id="main">
         <Beat id="phero" h={1.45} className="beat--side" label="p-h">
           <Mist from={0} to={0.8} />
@@ -116,6 +103,9 @@ export default function Project({ page }) {
             <div className="pair"><Photo src={page.cardImg} alt={page.cardAlt} pos={page.cardPos} sizes="(max-width: 860px) 70vw, 34vw" tilt={-2} /><Photo src={page.overviewImg[0]} alt={page.overviewImg[1]} sizes="(max-width: 860px) 56vw, 24vw" tilt={3} /></div>
           </div>
         </Wall>
+        <Beat id="avail" name="availability" h={2} stop={0.3} className="beat--side beat--avail" label="availability-h"><Availability page={page} onPick={setFlat} /></Beat>
+        <Beat id="sight" name="view" h={2.1} stop={0.35} className="beat--side beat--sight" label="view-h"><Sight page={page} flat={flat} /></Beat>
+        <Gallery page={page} />
         {page.progress && (
           <Beat id="site" name="progress" h={1.9} stop={0.3} className="beat--side" label="progress-h">
             <Mist />
@@ -127,10 +117,11 @@ export default function Project({ page }) {
           </Beat>
         )}
         <Beat id="plan" name="plans" h={2.1} stop={0.3} className="beat--side beat--flat" label="plans-h"><Rooms beat="plan" /><div className="tool"><RoomTool id="plans-h" extra={<PlanFacts />} /></div></Beat>
-        <Gallery page={page} />
-        <Location page={page} />
-        <Beat id="avail" name="availability" h={2} stop={0.3} className="beat--side beat--avail" label="availability-h"><Availability page={page} /></Beat>
+        {/* a finished tower has its finishes: only the two that are still to be fitted out let a buyer choose */}
+        {page.key !== 'arundelpet' && <Beat id="finish" name="finishes" h={2} stop={0.3} className="beat--side beat--finish" label="finish-h"><Finish page={page} /></Beat>}
+        <Beat id="town" name="location" h={2.3} stop={0.34} className="beat--town" label="location-h"><Town page={page} /></Beat>
         <Visit project={page.short} heading={`Visit ${page.short} this week`} lead="Tell us a day. We call to confirm a time and send a car from our office in Brodipet." />
+        <Others page={page} />
       </main>
       <Footer />
     </>

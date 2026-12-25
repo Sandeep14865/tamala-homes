@@ -2,24 +2,25 @@
 // twin throws the shadows, so the sun gets in only where it would, through real windows and balcony doors.
 // Plans are in feet (data.js): x runs east, y runs south, north is up. Everything leaves here in metres, centred.
 import { CanvasTexture, NoColorSpace } from 'three';
-import { Mesher, rgb } from './mesher.js';
+import { K, Mesher, rgb } from './mesher.js';
 
 const FT = 0.3048;
 export const CUT = 4.2;                      // walls and tall furniture are cut here, so every room can be seen into
 const T_EXT = 0.75, T_INT = 0.4;              // 9 inch outer walls, 4.5 inch partitions
 const SILL = 2.5, VENT = 3.3;
 
-const C = rgb, mul = (c, k) => c.map(v => v * k);
+const C = rgb, mul = (c, k) => Object.assign(c.map(v => v * k), { k: c.k }), of = (c, k) => Object.assign(C(c), { k });   // of: not paint but a stone or a metal, drawn by the shader (materials.js)
 const P = {
-  wall: C('#f4f1ea'), wallOut: C('#e4ddcf'), cut: C('#1e2b26'), sill: C('#ebe6dc'), slab: C('#d2cbbb'),
-  frame: C('#3a3f3c'), jamb: C('#cfbb9a'), steel: C('#c7cbcb'), steelTop: C('#b9bebf'), chrome: C('#dfe2e2'),
+  wall: C('#f4f1ea'), nib: of('#f4f1ea', K.DOOR), nibCut: of('#1e2b26', K.DOOR), wallOut: C('#e4ddcf'), cut: C('#1e2b26'), sill: C('#ebe6dc'), slab: C('#d2cbbb'),
+  frame: C('#3a3f3c'), jamb: C('#cfbb9a'), steel: C('#c7cbcb'), steelTop: C('#b9bebf'), chrome: of('#dfe2e2', K.METAL), fit: of('#dfe2e2', K.FITTING),
   oak: C('#c6a27a'), oakTop: C('#d3b38b'), walnut: C('#7a563a'), walnutTop: C('#8b6748'), teak: C('#8d5b33'), teakTop: C('#9d6a40'),
   linen: C('#f5f2eb'), duvet: C('#ebe4d6'), throwS: C('#a6b6a0'), pillow: C('#fbfaf6'),
   fabric: C('#d7ccba'), fabricL: C('#e2d9c9'), fabric2: C('#bfb29c'), turmeric: C('#e0a526'), sage: C('#9cb096'),
   rug: C('#cdbb9d'), rug2: C('#a99577'), white: C('#f8f7f3'), white2: C('#eceae4'), stone: C('#e8e3da'),
-  granite: C('#2f302e'), cab: C('#d6cab7'), cabLine: C('#a39782'), tv: C('#17191a'), pot: C('#c27452'), soil: C('#4c3a2b'),
+  granite: of('#2f302e', K.STONE), cab: C('#d6cab7'), cabLine: C('#a39782'), tv: C('#17191a'), pot: C('#c27452'), soil: C('#4c3a2b'),
   leaf: [C('#5b7b50'), C('#4a6a43'), C('#6e8e5e')], brass: C('#d2a742'), marigold: C('#ec8d22'), niche: C('#f4dcaa'),
-  mirror: C('#cbd7d9'), basinIn: C('#d6dcdd'), tray: C('#e6e9e8'), door: C('#dac7a7'), doorMain: C('#6a4428'),
+  mirror: C('#cbd7d9'), basinIn: C('#d6dcdd'), tray: C('#e6e9e8'), door: of('#dac7a7', K.DOOR), doorMain: of('#6a4428', K.DOOR),
+  steelM: of('#b9bebf', K.METAL), well: C('#8d9495'), lime: C('#a9b93f'), loaf: C('#c08a4e'),
   rattan: C('#b38c5d'), rattanD: C('#8a6a45'), cushion: C('#efe8d8'), shade: C('#f0e3c4'), glassDark: C('#7b878b'),
 };
 
@@ -29,12 +30,13 @@ class Batch {
   box(x0, y0, z0, x1, y1, z1, side, top = side, faces) {
     if (x1 < x0) [x0, x1] = [x1, x0]; if (z1 < z0) [z0, z1] = [z1, z0];
     const m = this.m, lo = y0 > 0.3 ? 0.94 : 0.76, s = { px: side, nx: side, pz: side, nz: side, ...faces };
-    m.ink(top).quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
-    m.ink(s.px).quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 0, 0, lo); m.ink(s.nx).quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], 0, 0, lo);
-    m.ink(s.pz).quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, lo); m.ink(s.nz).quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, lo);
+    const ink = c => m.ink(c, c.k || 0);
+    ink(top).quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
+    ink(s.px).quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 0, 0, lo); ink(s.nx).quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], 0, 0, lo);
+    ink(s.pz).quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, lo); ink(s.nz).quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, lo);
   }
-  cyl(x, y0, z, r, h, side, top = side, seg = 14) { this.m.ink(side).cyl(x, y0, z, r, h, { seg, cap: false, lo: y0 > 0.3 ? 0.94 : 0.8 }); this.m.ink(top).prism(Array.from({ length: seg }, (_, k) => [x + r * Math.cos((k / seg) * 6.2832), z + r * Math.sin((k / seg) * 6.2832)]), [], y0 + h, y0 + h, { walls: false }); }
-  ball(x, y, z, r, col, seg = 9, rings = 6) { this.m.ink(col).ball(x, y, z, r, { seg, rings }); }
+  cyl(x, y0, z, r, h, side, top = side, seg = 14) { this.m.ink(side, side.k || 0).cyl(x, y0, z, r, h, { seg, cap: false, lo: y0 > 0.3 ? 0.94 : 0.8 }); this.m.ink(top, top.k || 0).prism(Array.from({ length: seg }, (_, k) => [x + r * Math.cos((k / seg) * 6.2832), z + r * Math.sin((k / seg) * 6.2832)]), [], y0 + h, y0 + h, { walls: false }); }
+  ball(x, y, z, r, col, seg = 9, rings = 6) { this.m.ink(col, col.k || 0).ball(x, y, z, r, { seg, rings }); }
   geometry() { const m = this.m; for (let i = 0; i < m.n * 3; i++) m.P[i] *= FT; return m.geometry(); }
 }
 
@@ -158,8 +160,9 @@ const ITEMS = {
     const r = Math.min(w, d) * 0.3;
     Lc(w / 2, d * 0.56, r, 2.7, 0.2, P.white);
     Lc(w / 2, d * 0.56, r - 0.08, 2.9, 0.012, P.basinIn);
-    L(w / 2 - 0.05, 0.1, w / 2 + 0.05, 0.42, 2.7, 3.05, P.chrome);
-    L(w * 0.12, 0, w * 0.88, 0.06, 3.05, 4.05, P.mirror);
+    Lc(w / 2, 0.17, 0.075, 2.7, 0.72, P.fit); L(w / 2 - 0.045, 0.14, w / 2 + 0.045, 0.62, 3.34, 3.42, P.fit); L(w / 2 - 0.045, 0.54, w / 2 + 0.045, 0.62, 3.26, 3.34, P.fit); L(w / 2 + 0.075, 0.13, w / 2 + 0.24, 0.2, 3.14, 3.2, P.fit);
+    const a = w * 0.1, b = w * 0.9; L(a, 0, b, 0.05, 3.0, 4.12, P.mirror); L(a - 0.06, 0, a, 0.09, 2.94, 4.18, P.fit); L(b, 0, b + 0.06, 0.09, 2.94, 4.18, P.fit); L(a, 0, b, 0.09, 2.94, 3.0, P.fit); L(a, 0, b, 0.09, 4.12, 4.18, P.fit);
+    L(w * 0.12, d - 0.01, w * 0.88, d + 0.035, 2.18, 2.24, P.fit);
     return 2.4;
   },
   wc({ L, Lc }, { w, d }) {
@@ -168,19 +171,23 @@ const ITEMS = {
     Lc(w / 2, d - 0.62, w / 2 - 0.1, 0, 1.25, P.white);
     L(0.12, 0.6, w - 0.12, d - 0.62, 1.25, 1.33, P.white2);
     Lc(w / 2, d - 0.62, w / 2 - 0.04, 1.25, 0.08, P.white2);
-    L(w / 2 - 0.16, 0.18, w / 2 + 0.16, 0.4, 2.5, 2.53, P.chrome);
+    L(w / 2 - 0.2, 0.16, w / 2 + 0.2, 0.44, 2.5, 2.54, P.fit);
     return 1.6;
   },
-  shower({ L, Lc, G }, it, room) {
+  shower({ L, Lc, G, T }, it, room) {
     const { w, d } = it;
     L(0, 0, w, d, 0, 0.06, P.tray);
     Lc(w / 2, d / 2, 0.12, 0.06, 0.006, P.frame);
-    // screens on the sides that face into the room, not against its walls
-    const near = (a, b) => Math.abs(a - b) < 0.7;
-    if (room && !near(it.x, room.x)) G(0, 0, 0.05, d, 0.06, CUT - 0.1);
-    if (room && !near(it.x + w, room.x + room.w)) G(w - 0.05, 0, w, d, 0.06, CUT - 0.1);
-    if (room && !near(it.y, room.y)) G(0, 0, w, 0.05, 0.06, CUT - 0.1);
-    if (room && !near(it.y + d, room.y + room.d)) G(0, d - 0.05, w, d, 0.06, CUT - 0.1);
+    // screens on the sides that face into the room, not against its walls, each in a thin metal frame
+    const near = (a, b) => Math.abs(a - b) < 0.7, H = CUT - 0.1, t = 0.07, W = room && !near(it.x, room.x), E = room && !near(it.x + w, room.x + room.w), N = room && !near(it.y, room.y), S = room && !near(it.y + d, room.y + room.d);
+    const post = (x, y) => L(x, y, x + t, y + t, 0.06, H + 0.05, P.fit), rail = (x0, y0, x1, y1) => { L(x0, y0, x1, y1, H, H + 0.06, P.fit); L(x0, y0, x1, y1, 0.06, 0.12, P.fit); };
+    if (W) { G(0, 0, 0.05, d, 0.06, H); post(0, 0); post(0, d - t); rail(0, 0, t, d); } if (E) { G(w - 0.05, 0, w, d, 0.06, H); post(w - t, 0); post(w - t, d - t); rail(w - t, 0, w, d); }
+    if (N) { G(0, 0, w, 0.05, 0.06, H); post(0, 0); post(w - t, 0); rail(0, 0, w, t); } if (S) { G(0, d - 0.05, w, d, 0.06, H); post(0, d - t); post(w - t, d - t); rail(0, d - t, w, d); }
+    // a towel over a rail on the outside of the glass
+    if (S) { L(w * 0.18, d + 0.12, w * 0.82, d + 0.17, 2.85, 2.9, P.fit); L(w * 0.2, d, w * 0.24, d + 0.14, 2.85, 2.9, P.fit); L(w * 0.76, d, w * 0.8, d + 0.14, 2.85, 2.9, P.fit); L(w * 0.32, d + 0.085, w * 0.68, d + 0.205, 1.5, 2.93, P.cushion); }
+    // the mixer and the hand shower on the wall behind it; the pipe and the rain head go on above the cut (tall)
+    const e = !E, x = e ? w - 0.12 : 0.12, k = e ? -1 : 1, m = d * 0.45; L(x - 0.05, m - 0.42, x + 0.05, m + 0.42, 3.05, 3.17, P.fit); Lc(x + k * 0.03, m - 0.36, 0.07, 3.02, 0.18, P.fit); Lc(x + k * 0.03, m + 0.36, 0.07, 3.02, 0.18, P.fit); Lc(x, m, 0.042, 3.1, H - 3.1, P.fit);
+    Lc(w / 2, d / 2, 0.17, 0.06, 0.012, P.fit); T(x, m, 0.042, H, 5.86 - H, P.fit); T(x + k * 0.5, m, 0.04, 5.78, 0.08, P.fit, 1); T(x + k * 0.95, m, 0.4, 5.66, 0.05, P.fit); T(x + k * 0.95, m, 0.05, 5.7, 0.12, P.fit);
     return 0.5;
   },
   washer({ L }, { w, d }) {
@@ -204,21 +211,26 @@ const ITEMS = {
     L(w - 0.32, d, w - 0.24, d + 0.12, 2.75, 3.8, P.chrome);
     return CUT;
   },
-  counter({ L, Lc }, { w, d, sink, hob }) {
+  counter({ L, Lc, Lb }, { w, d, sink, hob }) {
     L(0, 0, w, d, 0, 2.75, P.cab);
     for (let k = 1.5; k < w - 0.4; k += 1.5) L(k - 0.02, d - 0.02, k + 0.02, d + 0.02, 0.3, 2.6, P.cabLine);
-    L(0, 0, w, d + 0.06, 2.75, 2.9, P.granite);
+    for (let k = 0; k < Math.max(1, Math.floor((w - 0.4) / 1.5) + 1); k++) { const a = k * 1.5, b = Math.min(w, a + 1.5); if (b - a > 0.7) L((a + b) / 2 - 0.3, d + 0.02, (a + b) / 2 + 0.3, d + 0.07, 2.42, 2.47, P.chrome); }
+    L(0, 0.12, w, d, 0, 0.3, P.cabLine);
+    L(0, 0, w, d + 0.08, 2.75, 2.9, P.granite); L(0, 0, w, 0.07, 2.9, 3.28, P.granite);
     const m = w / 2;
     if (hob) {
       L(m - 1.1, 0.35, m + 1.1, 1.65, 2.9, 2.93, P.tv);
       for (const [a, b] of [[-0.5, 0.72], [0.5, 0.72], [-0.5, 1.28], [0.5, 1.28]]) Lc(m + a, b, 0.17, 2.93, 0.04, P.frame);
-      Lc(m - 0.5, 0.72, 0.32, 2.97, 0.42, P.steel);
+      Lc(m - 0.5, 0.72, 0.32, 2.97, 0.42, P.steelM); Lc(m - 0.5, 0.72, 0.34, 3.39, 0.03, P.steelM); Lc(m - 0.5, 0.72, 0.05, 3.42, 0.08, P.walnut);
+      for (const [q, c] of [[0.42, P.pot], [0.8, P.turmeric], [1.18, P.sage]]) if (m - 1.1 > q + 0.3) { Lc(q, 0.4, 0.15, 2.9, 0.42, c); Lc(q, 0.4, 0.16, 3.32, 0.06, P.walnutTop); }
     }
     if (sink) {
-      L(m - 1.0, 0.3, m + 1.0, 1.6, 2.9, 2.92, P.steel);
-      L(m - 0.85, 0.42, m + 0.85, 1.48, 2.92, 2.925, P.basinIn);
-      L(m - 0.05, 0.1, m + 0.05, 0.38, 2.9, 3.45, P.chrome);
-      Lc(w - 0.9, 1.0, 0.36, 2.9, 0.22, P.white);
+      L(m - 1.0, 0.36, m + 1.0, 1.6, 2.9, 2.915, P.steelM);
+      L(m - 0.88, 0.46, m - 0.03, 1.5, 2.915, 2.92, P.well); L(m + 0.03, 0.46, m + 0.88, 1.5, 2.915, 2.92, P.well);
+      Lc(m, 0.22, 0.07, 2.9, 1.0, P.chrome); L(m - 0.05, 0.18, m + 0.05, 0.86, 3.84, 3.94, P.chrome); L(m - 0.05, 0.77, m + 0.05, 0.86, 3.6, 3.84, P.chrome); L(m + 0.07, 0.19, m + 0.3, 0.26, 3.1, 3.16, P.chrome);
+      // a bowl of limes and a board with a loaf on it
+      Lc(w - 0.95, 0.95, 0.42, 2.9, 0.16, P.white); for (const [a, b, h] of [[-0.14, -0.08, 0], [0.14, -0.1, 0], [0, 0.15, 0], [0, 0, 0.17]]) Lb(w - 0.95 + a, 0.95 + b, 3.14 + h, 0.125, P.lime, 8, 6);
+      L(0.45, 0.55, 1.75, 1.35, 2.9, 2.97, P.teakTop); L(0.75, 0.76, 1.5, 1.14, 2.97, 3.22, P.loaf);
     }
     return 2.6;
   },
@@ -281,8 +293,6 @@ const shadeHex = (hex, k) => {
   return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
 };
 const FLOORS = {
-  // planks along the room's long side, each a slightly different oak, with staggered joints and a faint grain
-  wood(g, x, y, w, h, px, rnd, along) { boards(g, x, y, w, h, px, rnd, along, 0.55, '#d0ae84', 0.07, 'rgba(120, 88, 52, .55)', 3, 6.5); },
   deck(g, x, y, w, h, px, rnd, along) { boards(g, x, y, w, h, px, rnd, along, 0.45, '#a78763', 0.09, 'rgba(60, 44, 28, .8)', 4, 9); },
   tile(g, x, y, w, h, px, rnd) { tiles(g, x, y, w, h, px, rnd, 2, '#e2dccf', 'rgba(150, 140, 122, .65)'); },
   wet(g, x, y, w, h, px, rnd) { tiles(g, x, y, w, h, px, rnd, 1, '#dde1de', 'rgba(140, 150, 146, .7)'); },
@@ -339,7 +349,7 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   const bx1 = Math.max(...plan.rooms.map(r => r.x + r.w)) + 0.6, by1 = Math.max(...plan.rooms.map(r => r.y + r.d)) + 0.6;
   const bw = bx1 - bx0, bd = by1 - by0, ox = -(bx0 + bw / 2), oz = -(by0 + bd / 2);
   const W = x => x + ox, Z = y => y + oz;
-  const solid = new Batch(), glass = new Batch();
+  const solid = new Batch(), glass = new Batch(), above = new Batch();
   const shadows = [];                            // footprints that darken the floor: { x, y, w, d, h }
   const closed = plan.rooms.filter(r => !r.open), open = plan.rooms.filter(r => r.open);
   const within = (list, px_, py_) => list.find(r => px_ > r.x && px_ < r.x + r.w && py_ > r.y && py_ < r.y + r.d);
@@ -418,7 +428,8 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
     }
     // the outside face of an outer wall takes the facade colour
     const faces = p.out === 0 ? undefined : p.v ? (p.out > 0 ? { px: P.wallOut } : { nx: P.wallOut }) : (p.out > 0 ? { pz: P.wallOut } : { nz: P.wallOut });
-    solid.box(W(x0), 0, Z(z0), W(x1), CUT, Z(z1), P.wall, P.cut, faces);
+    // the short end of wall beside an arch goes with the door leaves: it would stand alone once the wall behind it has sunk (materials.js)
+    const nib = p.b - p.a < 0.8 && (p.endA || p.endB); solid.box(W(x0), 0, Z(z0), W(x1), CUT, Z(z1), nib ? P.nib : P.wall, nib ? P.nibCut : P.cut, faces);
     shadows.push({ x: x0, y: z0, w: x1 - x0, d: z1 - z0, h: CUT });
   }
 
@@ -478,6 +489,8 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
       L: (lx0, ly0, lx1, ly1, h0, h1, side, top) => { const [x0, y0, x1, y1] = rect(lx0, ly0, lx1, ly1); solid.box(W(x0), h0, Z(y0), W(x1), h1, Z(y1), side, top || side); },
       Lc: (lx, ly, rad, h0, h, side, top) => { const [px_, py_] = at(lx, ly); solid.cyl(W(px_), h0, Z(py_), rad, h, side, top || side); },
       Lb: (lx, ly, h, rad, col, seg, rings) => { const [px_, py_] = at(lx, ly); solid.ball(W(px_), h, Z(py_), rad, col, seg, rings); },
+      // what goes on above the cut, shown only from close by; lying: a short bar along x
+      T: (lx, ly, rad, h0, h, side, lie) => { const [px_, py_] = at(lx, ly); if (lie) above.box(W(px_ - 0.5), h0, Z(py_ - rad), W(px_ + 0.5), h0 + rad * 2, Z(py_ + rad), side); else above.cyl(W(px_), h0, Z(py_), rad, h, side, side, 18); },
       G: (lx0, ly0, lx1, ly1, h0, h1) => { const [x0, y0, x1, y1] = rect(lx0, ly0, lx1, ly1); glass.box(W(x0), h0, Z(y0), W(x1), h1, Z(y1), P.white); },
     };
     const room = within(plan.rooms, x + (r % 180 ? d : w) / 2, y + (r % 180 ? w : d) / 2);
@@ -494,7 +507,7 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, cw, ch);
   for (const r of plan.rooms) {
     g.save(); g.beginPath(); g.rect(CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6); g.clip();
-    (FLOORS[r.floor] || FLOORS.tile)(g, CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6, px, rnd, r.w >= r.d ? 'x' : 'y');
+    if (r.floor === 'wood') { g.fillStyle = '#fff'; g.fillRect(CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6); } else (FLOORS[r.floor] || FLOORS.tile)(g, CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6, px, rnd, r.w >= r.d ? 'x' : 'y');
     g.restore();
   }
   g.save();
@@ -538,14 +551,14 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
 
   // --- floors: one quad a room over the painted texture
   const fm = new Mesher(200); fm.ink('#ffffff');
-  for (const r of plan.rooms) { fm.quad([W(r.x), 0, Z(r.y + r.d)], [W(r.x + r.w), 0, Z(r.y + r.d)], [W(r.x + r.w), 0, Z(r.y)], [W(r.x), 0, Z(r.y)]); const q = fm.n - 4; [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d], [r.x + r.w, r.y], [r.x, r.y]].forEach(([x, y], n) => { fm.U[(q + n) * 2] = (x - bx0) / bw; fm.U[(q + n) * 2 + 1] = (y - by0) / bd; }); }
+  for (const r of plan.rooms) { fm.ink('#ffffff', r.floor === 'wood' ? K.FLOOR : 0, 0, r.w >= r.d ? 0 : 1); fm.quad([W(r.x), 0, Z(r.y + r.d)], [W(r.x + r.w), 0, Z(r.y + r.d)], [W(r.x + r.w), 0, Z(r.y)], [W(r.x), 0, Z(r.y)]); const q = fm.n - 4; [[r.x, r.y + r.d], [r.x + r.w, r.y + r.d], [r.x + r.w, r.y], [r.x, r.y]].forEach(([x, y], n) => { fm.U[(q + n) * 2] = (x - bx0) / bw; fm.U[(q + n) * 2 + 1] = (y - by0) / bd; }); }
   for (let i = 0; i < fm.n * 3; i++) fm.P[i] *= FT;
   const tex = c => { const t = new CanvasTexture(c); t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = anisotropy; return t; };
 
   return {
-    solid: solid.geometry(), glass: glass.geometry(), floor: fm.geometry(), cast: cast.geometry(), floorTex: tex(floorCv), swings: tex(ovCv),
+    solid: solid.geometry(), above: above.geometry(), glass: glass.geometry(), plan: [bw, bd, bx0, by0], floor: fm.geometry(), cast: cast.geometry(), floorTex: tex(floorCv), swings: tex(ovCv),
     size: { w: bw * FT, d: bd * FT, r: (Math.hypot(bw, bd) / 2) * FT }, rooms: plan.rooms, cut: CUT * FT,
-    centre: r => [W(r.x + r.w / 2) * FT, Z(r.y + r.d / 2) * FT], box: r => ({ x: W(r.x + r.w / 2) * FT, z: Z(r.y + r.d / 2) * FT, w: r.w * FT, d: r.d * FT }),
+    at: (x, y) => [W(x) * FT, Z(y) * FT], centre: r => [W(r.x + r.w / 2) * FT, Z(r.y + r.d / 2) * FT], box: r => ({ x: W(r.x + r.w / 2) * FT, z: Z(r.y + r.d / 2) * FT, w: r.w * FT, d: r.d * FT }),
     roomAt: (x, z) => { const r = within(plan.rooms, x / FT - ox, z / FT - oz); return r ? r.id : null; },
   };
 }

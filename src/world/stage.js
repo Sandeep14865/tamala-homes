@@ -9,7 +9,7 @@ const now = new Date();
 const subs = new Set(), frames = new Set();
 export const stage = {
   now, day: dayOf(now), state: 'idle', progress: 0, view: null, calm: false, tall: false,
-  study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, bhk: 0, near: false }, ask: 0, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
+  study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, bhk: 0, near: false }, sight: { key: null, tower: 0, floor: 1, side: 'W', unit: 'A', turn: 0 }, finish: { part: null, floor: 0, counter: 0, fittings: 0 }, ask: 0, high: null, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
   on(f) { subs.add(f); return () => subs.delete(f); }, onFrame(f) { frames.add(f); return () => frames.delete(f); },
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
   out: { hour: 7, night: 0 }, engine: null, opened: false,
@@ -33,10 +33,10 @@ function curve(x, v) {
 
 /* ---------- the script ---------- */
 // what every value is until a shot says otherwise
-const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5, mid: 0 };
+const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5, mid: 0, sight: 0, fin: 0 };
 const KEYS = Object.keys(REST);
 let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
-export function direct(make, key) { script = make; stage.key = key; curves = kept = null; measure(); }
+export function direct(make, key) { script = make; stage.key = key; curves = kept = null; bar = null; measure(); }   // bar: a new page has a new bar, still without its colour
 const root = document.documentElement;
 // how far to the right the words of a scene reach: by the letters themselves, not by their boxes. A step's title counts at the size it has when its turn comes
 const letters = document.createRange();
@@ -54,6 +54,8 @@ export function measure() {
   // the model is drawn as tall as the window gets when a phone's browser puts its bars away (100lvh)
   const W = innerWidth, H = innerHeight, full = document.querySelector('.world')?.clientHeight || H; stage.tall = W / H < 0.92;
   const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], stops = [], docH = document.documentElement.scrollHeight - H; marks = []; spans = {}; tallness = H;
+  // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
+  walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
   let beat = null, fit = null, beside = null, far = 0, stick = null;
   for (const s of shots) {
     const el = document.querySelector(`[data-beat="${s.beat}"]`); if (!el) continue;
@@ -71,10 +73,11 @@ export function measure() {
     // must be. beside: how far the subject reaches to the left and to the right of the point looked at, over the screen's width
     if (s.beside) beside = s.beside;
     if (!stage.tall && beside) { const c = el.querySelector('.side'); if (!far) far = reach(c); const from = (far + 26) / W, [l, r] = beside, at = 0.5 + row.sx; if (from > at - l) { const k = Math.max(1, (l + r) / (Math.max(0.985, at + r) - from)); row.w *= k; row.sx = from - 0.5 + l / k; } }
-    x.push(x.length && y <= x[x.length - 1] ? x[x.length - 1] + 1 : y); rows.push({ ...row, w: Math.log(row.w), hour: num(row.hour), r: row.r || row.w * (stage.tall ? 0.95 : 0.62) }); marks.push([s.beat, y]); if (!s.pass) stops.push(x[x.length - 1]);
+    const now = { ...row, w: Math.log(row.w), hour: num(row.hour), r: row.r || row.w * (stage.tall ? 0.95 : 0.62) }, put = (at, v) => { x.push(x.length && at <= x[x.length - 1] ? x[x.length - 1] + 1 : at); rows.push(v); };
+    // cut: the scene comes after a wall. The one before it holds its last view until the wall fills the screen, and there the light and the camera change unseen
+    if (s.cut && rows.length) { const w = walls.find(w => Math.abs(w[1] - top) < 4); if (w) { const at = (w[0] + Math.max(w[0], w[1] - H)) / 2; put(at, rows[rows.length - 1]); put(at + 1, now); } }
+    put(y, now); marks.push([s.beat, y]); if (!s.pass) stops.push(x[x.length - 1]);
   }
-  // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
-  walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
   if (!x.length) return;
   curves = Object.fromEntries(KEYS.map(k => [k, curve(x, rows.map(r => r[k]))])); stage.holds = x; stage.stops = stops;   // stops: where the camera may stand still for people who asked for less motion
   // a phone turned on its side, or a window made another shape: every scene has a new length, so the visitor is taken to the point of the day they were at
@@ -85,10 +88,12 @@ export function measure() {
 export function sample(y) { if (!curves) return null; const o = {}; for (const k of KEYS) o[k] = curves[k](y); o.w = Math.exp(o.w); return o; }
 
 /* ---------- one loop for everything that follows the scroll ---------- */
-let raf = 0, last = 0, woke = 0, skip = false, Y = null, was = 0, dark = null, painted = -9, lastFog = '', atTop = null, onWall = null;
+let raf = 0, last = 0, woke = 0, skip = false, Y = null, was = 0, dark = null, painted = -9, lastFog = '', bar = null, atTop = null, onWall = null;
 function paint(hour, night, L) {
   // the page wears the colours of the scene behind it; written only when they have really moved, a style change is never free
   if (dark !== (L.ink > 0.5)) { dark = L.ink > 0.5; root.dataset.sky = dark ? 'night' : 'day'; }
+  // the bar at the top wears the sky it stands on
+  const h = stage.high; if (h && (!bar || h.some((v, i) => Math.abs(v - bar[i]) > 0.012))) { bar = h; const n = document.querySelector('.nav'); n && n.style.setProperty('--high', css(h)); }
   if (Math.abs(hour - painted) < 0.035) return; painted = hour;
   const fog = css(L.page); if (fog !== lastFog) { lastFog = fog; root.style.setProperty('--sky', fog); }
 }
@@ -101,7 +106,8 @@ function loop(t) {
   const y = scrollY;
   // a leap of more than a screen in one frame (the End key, tabbing to the next button): the page is simply there, and the camera flies after it
   if (curves && Y !== null && !stage.jump && !stage.calm && Math.abs(y - was) > innerHeight * 1.4) { const a = sample(Y), b = sample(y), d = drift || {}; drift = {}; for (const k of KEYS) drift[k] = (d[k] || 0) + (k === 'w' ? Math.log(a.w / b.w) : a[k] - b[k]); Y = y; }
-  was = stage.y = y; Y = Y === null || stage.jump ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
+  const hidden = walls.some(w => w[0] <= y - 2 && w[1] >= y + innerHeight + 2);   // a wall fills the screen: what is behind it need not glide
+  was = stage.y = y; Y = Y === null || stage.jump || hidden ? y : Y + (y - Y) * (1 - Math.exp(-dt / 0.075)); if (Math.abs(y - Y) < 0.3) Y = y; stage.jump = false;
   // on the first screen the page's own button is right there, so the one in the bar steps aside
   const top = y < innerHeight * 0.45; if (top !== atTop) { atTop = top; root.toggleAttribute('data-top', top); }
   // while a wall is under the bar at the top, the bar takes the wall's colour
@@ -112,7 +118,6 @@ function loop(t) {
   const p = sample(at); stage.view = p;
   if (drift) { const f = Math.exp(-dt / 0.22); let any = 0; for (const k of KEYS) { drift[k] *= f; any = Math.max(any, Math.abs(drift[k])); if (k === 'w') p.w *= Math.exp(drift.w); else p[k] += drift[k]; } if (any < 1e-3 || stage.calm) drift = null; }
   let hour = p.hour;
-  const hidden = walls.some(w => w[0] <= y - 2 && w[1] >= y + innerHeight + 2);
   if (stage.engine && (!hidden || !stage.opened)) hour = stage.engine.frame(p, hour, dt, t / 1000);
   const L = lightAt(stage.now, hour, stage.day); stage.out.hour = hour; stage.out.night = L.night;
   paint(hour, L.night, L); frames.forEach(f => f(stage.out, p));

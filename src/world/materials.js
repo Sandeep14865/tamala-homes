@@ -16,11 +16,41 @@ export const U = {
   uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
   uHome: { value: new Vector4(330, 5.2, 0, 0) }, uHand: { value: new Vector4(0, 0, 9, 0) },   // the open house: its front, how deep a room is, how many lamps are lit, how far the line of light has run; and the pointer on its front
   uDawn: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new Matrix4() },
+  // the finishes somebody picked for the floor, the counter and the fittings: what was there, what comes, how far along that is; where the
+  // laying starts (plan feet) and where the plan begins; and the section: what stands on this side of two planes sinks to a height
+  uFinA: { value: new Vector3() }, uFinB: { value: new Vector3() }, uFinK: { value: new Vector3(1, 1, 1) }, uLay: { value: new Vector4(25, 6, 0, 0) }, uPlan: { value: new Vector4(1, 1, 0, 0) }, uCutX: { value: new Vector2() }, uCutZ: { value: new Vector2() }, uCutY: { value: 99 },
+  uStand: { value: new Vector4(0, 0, 0, 0) }, uOut: { value: new Vector2(0, -1) },   // the balcony somebody stands on: the middle of its door, its floor, 1 when in use; and which way is out
 };
 
 const VARY = /* glsl */`
 varying vec3 vP; varying vec3 vN; varying vec4 vC; varying vec2 vUv2; varying vec4 vM; varying float vD;`;
 
+// the finishes: used on the flat, and for the samples on the card that offers them (swatches.js)
+export const FINISH = /* glsl */`
+// three floors, in feet: oak boards, ivory tiles two feet square, grey stone two by four. c is the middle of the piece p lies on, s its half size
+void piece(int k, vec2 p, out vec2 c, out vec2 s, out float id) {
+  s = k == 0 ? vec2(2.1, .31) : k == 1 ? vec2(1.) : vec2(2., 1.); vec2 q = p / (2. * s); float row = floor(q.y); q.x += k == 0 ? fract(row * .377) : k == 2 ? .5 * mod(row, 2.) : 0.;
+  vec2 i = floor(q); c = (i + .5) * 2. * s; c.x -= (k == 0 ? fract(row * .377) : k == 2 ? .5 * mod(row, 2.) : 0.) * 2. * s.x; id = h12(i + float(k) * 31.7);
+}
+// a vein in stone: thin, ragged, and gone again before it gets far
+float vein(vec2 t, float w) { vec2 j = vec2(vnoise(t * 1.3 + 5.), vnoise(t * 1.3 + 17.)) * 1.7 + vec2(vnoise(t * 5.), vnoise(t * 5. + 9.)) * .3 + vec2(vnoise(t * 17.), vnoise(t * 17. + 3.)) * .07; return smoothstep(w, 0., abs(vnoise(t * .8 + j) - .5)) * smoothstep(.36, .74, vnoise(t * 1.15 + 31.)); }
+vec3 laid(int k, vec2 p, vec2 c, vec2 s, float id, vec2 fw, out float shine) {
+  vec2 q = abs(p - c), e = s - q; float w = k == 0 ? .012 : .017, far = smoothstep(.5, .1, max(fw.x, fw.y)), line = 1. - smoothstep(w, w + max(fw.x, .004), e.x); line = max(line, 1. - smoothstep(w, w + max(fw.y, .004), e.y)); vec3 a;
+  if (k == 0) { float g = vnoise(vec2(p.x * .8 + id * 60., p.y * 21.)) * .55 + vnoise(vec2(p.x * 2.6 + id * 11., p.y * 62.)) * .45, r = vnoise(vec2(p.x * .55 + id * 90., p.y * 5.)); a = mix(vec3(.50, .315, .16), vec3(.72, .50, .285), id * .62 + r * .38) * (1. + (.34 * (g - .5)) * far); a = mix(a, vec3(.2, .12, .06), line * .62); shine = .5; }
+  else if (k == 1) { vec2 t = p * .9 + id * 40.; a = vec3(.80, .745, .645) * (.955 + .07 * id) * (1. - .13 * vein(t, .05) - .07 * vnoise(t * 2.2 + vnoise(t * 5.)) - .03 * vnoise(p * 30.)); a = mix(a, vec3(.5, .46, .39), line * .8); shine = .16; }
+  else { vec2 t = p * vec2(.5, 1.5) + id * 40.; float m = vnoise(t * 1.6 + 1.4 * vnoise(t * 1.1)) * .5 + vnoise(t * vec2(4., 7.)) * .3 + vnoise(p * 26. + id * 9.) * .2; a = mix(vec3(.135, .148, .152), vec3(.30, .315, .315), .28 * id + .62 * m) * (1. + .22 * (vnoise(p * vec2(9., 34.) + id * 7.) - .5) * far) + vec3(.07) * vein(t * 1.3, .03) * far; a = mix(a, vec3(.07), line * .7); shine = .4; }
+  return a;
+}
+// three stones for the counter: black granite with silver in it, white quartz with a grey vein, brown granite
+vec3 stone(int k, vec3 P) {
+  vec2 q = P.xz + P.y * vec2(.71, .53);
+  if (k == 0) { float f = smoothstep(.74, .86, vnoise(q * 210.)), g = smoothstep(.8, .92, vnoise(q * 90. + 7.)); return vec3(.012, .013, .014) + vec3(.2, .21, .22) * f * .55 + vec3(.32, .33, .35) * g * .5 + .008 * vnoise(q * 30.); }
+  if (k == 1) { vec2 t = q * 2.4; return vec3(.81, .80, .775) - vec3(.30, .29, .27) * (vein(t, .1) * .35 + vein(t, .028)) - vec3(.17) * vein(t * 2.2 + 8., .035) - .05 * vnoise(t * 1.4 + 2.) - .025 * vnoise(q * 160.); }
+  float a = vnoise(q * 74. + 1.6 * vnoise(q * 31.)), b = vnoise(q * 150. + 4.), c = vnoise(q * 260.); return mix(vec3(.020, .013, .011), vec3(.165, .070, .042), smoothstep(.44, .7, a)) * (.65 + .7 * b) + vec3(.17, .12, .10) * smoothstep(.78, .92, c) * .5;
+}
+// three metals: chrome, brass, matt black (a is how matt)
+vec4 metal(int k) { return k == 0 ? vec4(.80, .82, .84, 0.) : k == 1 ? vec4(.86, .55, .17, 0.) : vec4(.022, .023, .024, 1.); }
+`;
 const VERT = /* glsl */`
 attribute vec4 aCol; attribute vec2 aUv; attribute vec4 aMat;
 #ifdef STEP
@@ -31,6 +61,10 @@ uniform float uTime, uWind;
 #endif
 #ifdef TINT
 attribute vec4 aTint;
+#endif
+#if defined(CITY) && !defined(TINT) && !defined(LEAF)
+#define STANDS
+uniform vec4 uStand; uniform vec2 uOut;
 #endif
 ${VARY}
 void main() {
@@ -47,6 +81,10 @@ void main() {
     w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
   #endif
   w = modelMatrix * w; n = mat3(modelMatrix) * n;
+  #ifdef STANDS
+    // the tower's own balcony is a few boxes: it draws back into the wall and leaves its place to the furnished one (balcony.js)
+    if (uStand.w > .5) { vec3 r = w.xyz - uStand.xyz; float o = dot(r.xz, uOut), l = abs(r.x * uOut.y - r.z * uOut.x); if (o > .02 && o < 2.1 && l < 3.3 && r.y > -.3 && r.y < 2.7) w.xz -= uOut * 4.; }
+  #endif
   #ifdef SWAY
     float k = max(0., position.y - .5) * .02 * uWind;
     w.xz += k * vec2(sin(uTime * 1.3 + w.x * .11 + w.z * .07), cos(uTime * 1.1 + w.z * .13));
@@ -108,10 +146,19 @@ varying float vS;
 uniform sampler2D uTex;
 #endif
 uniform vec4 uHome, uHand;
+#ifdef INDOOR
+uniform vec3 uFinA, uFinB, uFinK; uniform vec4 uLay, uPlan; uniform vec2 uCutX, uCutZ; uniform float uCutY;
+#endif
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)); }
+#ifdef INDOOR
+${FINISH}
+#endif
 void main() {
   int kind = int(vM.x + .5); float seed = vM.y / 255.;
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  #ifdef INDOOR
+    if (vP.y > uCutY && (kind == 17 || (vP.x - uCutX.x) * uCutX.y > 0. || (vP.z - uCutZ.x) * uCutZ.y > 0.)) discard;   // 17: a door leaf, in the way wherever it stands
+  #endif
   #ifdef STEP
     if (vS < 0.) discard;
   #endif
@@ -119,6 +166,19 @@ void main() {
   vec3 v = normalize(cameraPosition - vP);
   #ifdef MAP
     alb = pow(texture2D(uTex, vUv2).rgb, vec3(2.2));
+  #endif
+  #ifdef INDOOR
+    vec4 fit = vec4(0.);
+    if (kind == 16) {
+      // the new floor is laid piece by piece, from the middle of the room outwards; each grows into its place
+      vec2 p = vUv2 * uPlan.xy + uPlan.zw, lay = uLay.xy; if (vM.z > .5) { p = p.yx; lay = lay.yx; } vec2 fw = fwidth(p), c, s; float id, sh1, sh2; int a = int(uFinA.x + .5), b = int(uFinB.x + .5);
+      piece(b, p, c, s, id); vec3 now = laid(b, p, c, s, id, fw, sh2); float shine = sh2;
+      if (uFinK.x < .999) { float t = clamp((uFinK.x * 6.2 - length(c - lay) * .11 - id * .3) / .4, 0., 1.); t = 1. - (1. - t) * (1. - t) * (1. - t); vec2 r = abs(p - c) / s; float on = step(max(r.x, r.y), t);
+        vec2 c0, s0; float i0; piece(a, p, c0, s0, i0); vec3 was = laid(a, p, c0, s0, i0, fw, sh1); float near = smoothstep(.3, .0, max(r.x, r.y) - t) * (1. - on) * step(.001, t) * (1. - t); now = mix(was * (1. - .55 * near), now * (1. + .25 * (1. - t)), on); shine = mix(sh1, sh2, on); }
+      alb *= now; rough = shine;
+    } else if (kind == 13) { float k = uFinK.y, t = k > .999 ? 1. : smoothstep(0., .1, k * 1.5 - length(vP.xz - uLay.zw) * .28 - .12 * vnoise(vP.xz * 9.)); alb = mix(stone(int(uFinA.y + .5), vP), stone(int(uFinB.y + .5), vP), t); rough = .22; }
+    else if (kind == 14) { fit = mix(metal(int(uFinA.z + .5)), metal(int(uFinB.z + .5)), smoothstep(0., 1., uFinK.z)); alb = fit.rgb; }
+    if (!gl_FrontFacing && uCutY < 90.) alb = vec3(.012, .022, .018);
   #endif
   // hand-laid plaster is never one flat tone
   float m = vnoise(vP.xz * .55 + vP.y * .8) * .5 + vnoise(vP.xz * 2.9 + vP.yx * 2.3) * .5;
@@ -138,6 +198,15 @@ void main() {
     rough = 1. - .75 * win * see;
     float on = step(.58, fract(r * 31.7 + seed)) * smoothstep(.15 + .7 * fract(r * 5.3), .25 + .7 * fract(r * 5.3), uNight);
     emit = mix(vec3(1., .56, .17), vec3(1., .77, .42), fract(r * 9.1)) * win * on * (1.2 + 1.5 * fract(r * 3.7)) * mix(2.3, 1., see); glow = win * on * .85;
+    // from close by, as from a balcony, a window has a frame, a grille and curtains, and what lights it is a lamp in the room
+    float big = smoothstep(.026, .009, max(fw.x, fw.y)); if (big > .01 && win > .01) {
+      vec2 w = vec2((f.x - wide) / (1. - 2. * wide), (f.y - .3) / .46), e = fw / vec2(1. - 2. * wide, .46);
+      float bars = band(w.x, .485, .515, e.x) + band(fract(w.y * 5.), .45, .55, e.y * 5.) * .55 + 1. - band(w.x, .035, .965, e.x) * band(w.y, .05, .95, e.y);
+      float fold = .5 + .5 * sin(w.x * 74. + r * 20.), drawn = .16 + .3 * fract(r * 23.), side = max(smoothstep(drawn + .02, drawn - .02, w.x), smoothstep(1. - drawn - .02, 1. - drawn + .02, w.x));
+      vec2 q = w - vec2(.5 + .3 * (fract(r * 41.) - .5), .84); float lampAt = exp(-dot(q, q) * 3.2);
+      float room = mix(.2 + .95 * lampAt, (.34 + .2 * fold) * (.65 + .5 * lampAt), side) * (1. - .8 * min(bars, 1.));
+      emit *= mix(1., room * .82, big); glow *= mix(1., .42 * room, big); alb = mix(alb, alb * (.6 + .5 * fold * side) + .12 * min(bars, 1.), big * win);
+    }
   } else if (kind == 9) {
     alb *= .93 + .12 * vnoise(vP.xz * .23);
   } else if (kind == 6) {
@@ -166,6 +235,12 @@ void main() {
     n = normalize(vec3(g.x, 1., g.y)); rough = .03; float caust = pow(1. - abs(vnoise(q * 1.7 + t) - vnoise(q * 1.9 - t)), 9.);
     alb = mix(alb, alb * 1.7, caust * .5);
   }
+
+  #ifdef INDOOR
+    if (kind == 4) { emit = alb * (.5 + 2.7 * uNight); glow = .25 + .6 * uNight; }
+    // boards: the grain runs along them (vUv2 is in metres)
+    else if (kind == 15) { float g = vnoise(vec2(vUv2.x * 1.7 + seed * 40., vUv2.y * 46.)) * .6 + vnoise(vec2(vUv2.x * 5. + seed * 9., vUv2.y * 150.)) * .4, k = vnoise(vec2(vUv2.x * .9 + seed * 17., vUv2.y * 9.)); alb *= .72 + .42 * g + .16 * k; rough = .55; }
+  #endif
 
   #ifdef HOME
     // a room of the open house. Its lamp hangs under the ceiling (vUv2 is the middle of the room and its floor) and comes on when its
@@ -221,6 +296,16 @@ void main() {
     vec3 sky = mix(pow(uFog, vec3(2.2)), pow(uTop, vec3(2.2)), smoothstep(-.05, .6, rf.y)) * 1.25;
     col += sky * fr * (1. - rough) * (.55 + .45 * o); col += uSunCol * pow(max(dot(rf, uSun), 0.), mix(900., 60., rough)) * sh * (1. - rough) * 1.6;
   }
+  #ifdef INDOOR
+    // polished metal is what it mirrors: behind whoever looks at it a lit room with one tall window, beyond it the open sky, dark between
+    if (kind == 8 || kind == 14) {
+      vec3 rf = reflect(-v, n); vec2 a = normalize(rf.xz + 1e-4), b = normalize(v.xz + 1e-4); float q = dot(a, b), sd = a.x * b.y - a.y * b.x;
+      vec3 air = pow(uFog, vec3(2.2)) * 1.15 + uSky * .3, room = mix(vec3(.95, .93, .88), vec3(1.3, .84, .42), uNight);
+      vec3 env = mix(vec3(.045), air, smoothstep(.15, -.45, q)) + room * (.16 * smoothstep(.1, 1., q) + .95 * band(sd, .22, .46, .05) * step(0., q) + .3 * band(sd, -.62, -.5, .05) * step(0., q));
+      env = mix(env, air * 1.25 + room * .2, smoothstep(.25, .8, rf.y)); env *= mix(.4, 1., smoothstep(-.75, .05, rf.y));
+      col = alb * env * 1.7 + alb * L * (.14 + .8 * fit.a) + fit.a * (env * .05 + uSky * .02 * pow(1. - max(dot(n, v), 0.), 2.));
+    }
+  #endif
   col += emit;
   float f; vec3 out3 = tone(col); out3 = haze(out3, vP, vD, f);
   gl_FragColor = vec4(out3, clamp(glow, 0., 1.) * (1. - f * .7));
@@ -237,7 +322,7 @@ export function plaster({ city = true, leaf = false, sway = false, step = false,
 }
 // clear glass: mostly what is behind it, the sky at a glance, a glint of the sun
 export const pane = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, ...CLEAR, side: DoubleSide, defines: { BLOCK: 1, TAPS: 1 },
-  fragmentShader: `${VARY}\n${COMMON}\nvoid main() { vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float fr = pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n); float g = pow(max(dot(r, uSun), 0.), 260.); vec3 c = mix(uTop, uFog, .6); gl_FragColor = vec4(mix(c, vec3(1.), g), .1 + .5 * fr + g * .8); }` });
+  fragmentShader: `${VARY}\n${COMMON}\nuniform vec2 uCutX, uCutZ; uniform float uCutY; void main() { if (vP.y > uCutY && ((vP.x - uCutX.x) * uCutX.y > 0. || (vP.z - uCutZ.x) * uCutZ.y > 0.)) discard; vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float fr = pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n); float g = pow(max(dot(r, uSun), 0.), 260.); vec3 c = mix(uTop, uFog, .6); gl_FragColor = vec4(mix(c, vec3(1.), g), .1 + .5 * fr + g * .8); }` });
 // still water in front of the house: the picture seen from under the water (engine.js draws it), pulled about by small waves, over a dark
 // depth. Lights stretch into long streaks towards the viewer; the nearer the water, the less it mirrors and the darker it is, which is
 // where the words stand. Rings run out from where the pointer touches it

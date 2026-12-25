@@ -7,9 +7,11 @@ A website for a fictional apartment builder in Guntur, Andhra Pradesh: three pro
 
 ## The idea
 
-**One day in Guntur.** The first screen is the company's name as one apartment house by the water at dusk: TAMALA over HOMES, every letter cut into floors and rooms, every room furnished and lived in. Scrolling is one unbroken move of the camera over a live model of the town: over the pool and the muggu, through the opening of the O and out into the morning, past the three projects, a tower built in four stages, a flat that slides out of its floor and is shown room by room, the garden, the town at dusk, a visit booked at night, and back to the name.
+**One day in Guntur.** The first screen is the company's name as one apartment house by the water at dusk: TAMALA over HOMES, every letter cut into floors and rooms, every room furnished and lived in. Scrolling is one unbroken move of the camera over a live model of the town: over the pool and the muggu, through the opening of the O and out into the morning with the three projects named over the roofs, past each of them, a tower built in four stages, a flat that slides out of its floor and is shown room by room, the garden with a table of who has what, the town at night, the three projects side by side, a visit booked, and back to the name.
 
-It is useful too. The first screen counts the flats available in each size. On a project page every flat is on a small board and on the tower at once: **a lit window is a flat available**, and a taken one is struck through on the board, hatched on the tower, and offers the nearest that can still be bought.
+It is useful too. The first screen counts the flats available in each size. On a project page every flat is on a small board and on the tower at once: **a lit window is a flat available**, and a taken one is struck through on the board, hatched on the tower, and offers the nearest that can still be bought. From any flat you can step onto its balcony and look out over the town from that floor (`sight.jsx`), and at the two projects still to be finished you choose the floor, the counter and the fittings and see them laid in the model (`finish.jsx`).
+
+The order of a project page: the project, facts, **which flats are available**, the view from your floor, photographs, the site now (Amaravati Road), the plan room by room, finishes (Amaravati Road and Gorantla), getting around, a visit, the other two projects.
 
 What the client likes most (Dec 23, 2026), so keep it as it is: the loader, the three projects on the home page, the building going up in four stages, the flat coming out of the tower, the locations scene, the 3D floor plans. What they did not like, so don't bring it back: a plain first screen, and anything that explains the sun.
 
@@ -24,9 +26,14 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 | `src/scripts.js` | **The camera's script for each page**: a list of shots |
 | `src/beats.jsx` | `Beat` (a tall section that holds one screen while the camera moves), `Show` (words on stage from one point to another) |
 | `src/Home.jsx`, `src/Project.jsx`, `src/Legal.jsx` | The pages |
-| `src/components.jsx` | Photographs as prints, the visit form, the footer |
+| `src/components.jsx` | `Wall`, photographs as prints, the visit form, the footer |
 | `src/nav.jsx` | The bar, with a line under the section in view; the phone menu |
 | `src/avail.jsx` | The board of flats of a project, tied to the windows of its towers |
+| `src/sight.jsx` | The view from your floor: tower, floor and side; drag to look around; the names of what you see |
+| `src/finish.jsx` | Choose your finishes: `FINISHES` (names are placeholders), and a message with the chosen set |
+| `src/signs.jsx` | `Signs`: names on thin lines that stand over places in the model (the flight, the balcony) |
+| `src/town.jsx` | The town at night with its drives: all three projects on the home page, one on a project page |
+| `src/compare.jsx` | The three projects side by side: a square for every flat, and a real table |
 | `src/rooms.jsx`, `src/plan.js` | The flat room by room: the card, the names and measures over the model; what a plan says about a room |
 | `src/lib.jsx`, `src/smooth.js` | `BASE`, `Link`, `navigate`, `srcSet`, `useFocusTrap`; every scroll the site makes (`scrollToY`) |
 | `src/content.js`, `src/data.js` | Page copy; flats, plans, drive times, contacts |
@@ -34,7 +41,8 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 | `src/world/sun.js` | The light of every hour: where the sun stands, and the colours of sky, haze and page |
 | `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain); the one plaster shader |
 | `src/world/homes.js` | The house that is the name: letters cut into floors, rooms and balconies; twice the floors and simpler rooms on a tall screen |
-| `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `model.js` | What else is built: the town, our towers, Gorantla's garden, trees, sky and lamps, a furnished flat, all of it together |
+| `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `balcony.js`, `model.js` | What else is built: the town, our towers, Gorantla's garden, trees, sky and lamps, a furnished flat, the balcony you stand on, all of it together |
+| `src/world/swatches.js` | Draws the small samples of the finishes with the same shader code (only for `pictures.mjs finishes`) |
 | `src/world/mesher.js`, `muggu.js`, `places.js` | Plaster shapes into one geometry; the muggu's rule; where things stand |
 | `src/styles.css` | All styles, one file |
 
@@ -44,12 +52,12 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 
 - `npm run dev`: dev server on http://localhost:5173/
 - `npm run build`: builds to `dist/`, then `scripts/spa-pages.mjs` writes one `index.html` per route (own title, description and link preview) and `404.html`
-- `node scripts/pictures.mjs [stills|share]`: photographs the live model for the stand-in stills (`public/media/day`) and the link previews (`public/share*.jpg`). **Run it after the model or a camera script changes.**
+- `node scripts/pictures.mjs [stills|share|finishes]`: photographs the live model for the stand-in stills (`public/media/day`), the link previews (`public/share*.jpg`) and the samples of the finishes (`public/media/finish`). **Run it after the model or a camera script changes.**
 - `node scripts/brochures.mjs [key]`: prints the four PDF brochures (`public/brochures`), look in `scripts/brochure.css`. **Run it after a fact, a plan or the model changes.**
 - `node scripts/sizes.mjs`: the 480, 800 and 1200 px copies of every photo in `public/media/img` (after adding or changing a photo)
 - `node scripts/letters.mjs`, `telugu.mjs`: the letters of the house and the Telugu words as outlines (rarely needed)
 
-`pictures` and `brochures` drive a headless Chrome (`scripts/chrome.mjs`) against the running dev server; `PORT=5174` if it is on another port. They take about a minute.
+`pictures` and `brochures` drive a headless Chrome (`scripts/chrome.mjs`) against the running dev server; `PORT=5174` if it is on another port. They take one to two minutes.
 
 ## Rules that must hold
 
@@ -58,12 +66,16 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - **One yellow, `#e0a526`,** for every accent on every page.
 - **The light is scenery.** It changes from scene to scene, but no word, control or page talks about the sun: the client asked for that.
 - **Say "available", not "free",** and show the three states the same way everywhere (`STATUS` in `data.js`, `.cell--*` in the CSS, `status` in `model.js`): available yellow and lit, booked half, sold struck through. A taken flat is never a dead end: it offers the nearest one that can still be bought.
-- **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three.
+- **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three: a picture in `scripts/pictures.mjs` and `still()` in `World.jsx`, a shot that is not `pass`, and the facts as words.
 - **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link. Tabbing to a control inside a scene brings the page to the point where it is on stage (`Beat` does this). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap`. Groups that swap a view are real tabs or radio buttons. Style state from `aria-selected` / `aria-pressed`.
 - **Phones are first-class.** "Tall" means one thing everywhere: width over height under 0.92 (`stage.tall`, and `max-aspect-ratio: 92/100` in the CSS). A phone on its side gets the wide layout in small, not the phone layout. The end of `styles.css` holds the sizes down: short, narrow, sideways. Turning the phone keeps the visitor's place in the day.
 - **It goes easy on the machine.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`), and draws every other frame once nobody has touched the page for 20 seconds. three.js and the model load after the page. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
 - **Each page has its own title and link preview** (`scripts/spa-pages.mjs`). A new route goes in its list.
 - **Copy:** plain and specific, only facts we have, no em dashes. Numbers in plans add up: carpet area is worked out from the drawn rooms, balconies apart.
+
+## Adding a section
+
+Two kinds, taking turns. A `Beat` is a window onto the model; its shots go in `scripts.js`, and the first shot after a wall gets `cut: 1`: the scene before it holds until the wall fills the screen, and light and camera change there, unseen. So a `Wall` between two scenes must fill the screen (the CSS sees to it). Which project has which amenity is the fifth value of `AMENITIES` and `ALSO` in `content.js`; the garden table, the comparison and the project facts all read it from there.
 
 ## Changing what the camera does
 
@@ -73,9 +85,9 @@ The way through the O is told the other way round: `from([camera], [target], fov
 
 In the dev server `window.__stage` is the live director; `__stage.direct(() => [shot], __stage.key)` tries a shot at once.
 
-A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLANS` in `data.js` (the format is explained above it).
+A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLANS` in `data.js` (the format is explained above it). Every shape has a kind (`K` in `mesher.js`): floors, stone counters and metal fittings are laid by the shader from the chosen finish (`FINISH` in `materials.js`), so a new finish is one entry in `FINISHES` and one branch there. While finishes are chosen, walls that stand between the camera and the room sink (`uCutX`, `uCutZ`; the spots are `CHOOSE` in `boot.js`).
 
-## Look (third revamp, Dec 22, 2026, with the changes the client asked for on Dec 23; the current choices, not fixed rules)
+## Look (third revamp, Dec 22, 2026, with what the client asked for on Dec 23 and 24; the current choices, not fixed rules)
 
 - **Light and colour:** limewash plaster and tamala green under the hour's own sky. By day ink `#0f231d` on warm white slabs, after dark cream on deep green; the two cross over together (`data-sky`, registered colour properties). Turmeric `#e0a526` for the main button and the chosen thing.
 - **The first screen:** words in cream on the dark water, and one light card, "Flats available", that leads to the board of each project with the size already picked. On a phone the card gives way to the picture and a link.
@@ -86,7 +98,7 @@ A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLA
 - **Enquiries go through WhatsApp:** the visit form and "Ask about 6D on WhatsApp" open a filled-in message; email is only a fallback.
 - **Status is a ring:** full with a tick for ready, part full for under construction, empty for launching soon.
 
-Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings) and `before-revamp-4` (the name lying on the ground at sunrise, the sun slider).
+Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings), `before-revamp-4` (the name lying on the ground at sunrise, the sun slider) and `before-revamp-5` (before the balcony view, the finishes and the comparison).
 
 ## How to check a change
 

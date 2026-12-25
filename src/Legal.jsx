@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react';
 import { Link, Arrow } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Footer, Drawn } from './components.jsx';
-import { Wall } from './Project.jsx';
+import { Wall } from './components.jsx';
 import { direct } from './world/stage.js';
 import { quiet } from './scripts.js';
 import { LEGAL, CREDITS } from './content.js';

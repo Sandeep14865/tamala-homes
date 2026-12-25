@@ -13,7 +13,7 @@ const UNITS = UNIT_TYPES.map(u => u.code), open = x => x.status === 'available';
 // which way the model turns to show a flat's side of the tower
 const SIDE = { A: -128, B: -34, C: 136, D: 30 };
 
-export function Availability({ page }) {
+export function Availability({ page, onPick }) {
   const proj = PROJECTS[page.key], many = proj.towers.length > 1, live = useStage(s => s.state) === 'live';
   const flats = useMemo(() => flatsFor(page.key), [page.key]), byId = useMemo(() => new Map(flats.map((f, i) => [f.id, [f, i]])), [flats]);
   // the size somebody chose on the first screen of the site comes along
@@ -23,6 +23,7 @@ export function Availability({ page }) {
   const left = b => flats.filter(x => open(x) && (!b || x.bhk === b)).length, area = x => x.area.toLocaleString('en-IN');
   useEffect(() => { if (live) stage.engine.M.status.show(page.key, flats); }, [live, page.key, flats]);
   useEffect(() => { stage.avail = { key: page.key, flat: f, index, bhk: filter, near }; }, [page.key, f, index, filter, near]);
+  useEffect(() => { onPick && onPick(f); }, [f, onPick]);
   useEffect(() => { stage.spin = stage.spun = 0; return () => { stage.avail.near = false; }; }, [page.key]);
   // the chosen flat's own label, held to it as the tower turns
   useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 ? 1 : 0; if (on < 0.7) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${(Math.max(stage.tall ? 116 : 122, q[1]) - slid('avail')).toFixed(1)}px)`; }); }, [live]);
@@ -70,7 +71,7 @@ export function Availability({ page }) {
         <p className="legend" aria-hidden="true">{Object.entries(STATUS).map(([k, s]) => <span key={k}><i className={`cell cell--${k}`} />{s.label}</span>)}<span className="legend__axis">Floors 1 to {proj.floors}</span></p>
         <div className="flat" aria-live="polite">
           <div className="flat__head"><h3>{name}</h3><b className={`chip chip--${f.status}`}>{STATUS[f.status].label}</b></div>
-          <p>{f.bhk} BHK, {area(f)} sq ft, {f.facing.toLowerCase()} facing.</p>
+          <p>{f.bhk} BHK, {area(f)} sq ft, {f.facing.toLowerCase()} facing. <a className="link" href="#view">See its view</a></p>
           {open(f) ? <a className="btn btn--wide" target="_blank" rel="noopener" href={wa(`Hello Tamala Homes, I'm interested in ${name} at Tamala ${page.short} (${f.bhk} BHK, ${area(f)} sq ft, ${f.facing} facing). Please share the price and a time to see it.`)}>Ask about {code} on WhatsApp<Arrow /></a>
             : rest.length ? <div className="instead"><p>{rest.length > 1 ? 'Nearest available' : 'Still available'}</p><div>{rest.map(x => <button key={x.id} type="button" onClick={() => show(x)}>{x.floor}{x.unit}{x.tower !== f.tower && <small>Tower {x.tower}</small>}</button>)}</div></div>
             : <p className="instead instead--none">Every {f.bhk} BHK flat here is taken.{other && <> <Link className="link" to={`/projects/${other[0]}#availability`}>{PAGES[other[0]].short} has {other[1]} available</Link></>}</p>}

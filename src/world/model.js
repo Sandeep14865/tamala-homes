@@ -9,6 +9,7 @@ import { treeShape, palmShape, plant, sky, lampLight } from './flora.js';
 import { tower, plot, crane, outline, topOf, STILT, FH, TW, TD } from './towers.js';
 import { garden, person } from './garden.js';
 import { buildFlat } from './flat.js';
+import { makeBalcony } from './balcony.js';
 import { muggu, paintMuggu } from './muggu.js';
 import { PLANS } from '../data.js';
 
@@ -26,8 +27,7 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   city.chunks.forEach(m => add(m));
   /* ---- the house that is the name, and everything the pool in front of it mirrors ---- */
   const H = city.house, inside = plaster({ city: false, home: true }); U.uHome.value.set(AT.letters[1], 5.2, 0, 0);
-  add(H.shell, { mirrored: true }); add(H.line, { depth: null, height: null, mirrored: true }); add(city.front, { height: null, mirrored: true });
-  E.add(new Mesh(H.rooms.geometry(), inside), { mirrored: true });
+  const name = [add(H.shell, { mirrored: true }), add(H.line, { depth: null, height: null, mirrored: true }), E.add(new Mesh(H.rooms.geometry(), inside), { mirrored: true })]; add(city.front, { height: null, mirrored: true });
   { const t = new Mesh(H.cast.geometry(), dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; E.casters.add(t); }
   const [wx, wz0, ww, wz1] = AT.pool, wet = { uRing: { value: [0, 1, 2, 3].map(() => new Vector4(0, 0, -99, 0)) }, uDeep: { value: new Vector3(0.035, 0.07, 0.085) }, uBank: { value: wz0 } }, water = new Mesh(new PlaneGeometry(ww * 2, wz1 - wz0), pool(wet)); water.rotation.x = -Math.PI / 2; water.position.set(wx, 0.3, (wz0 + wz1) / 2); E.scene.add(water); E.water.y = 0.3;
   // people out for a walk on the forecourt, two by two, and small lamps set afloat on the pool, as it is done here in the month of Karthika
@@ -67,7 +67,8 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   tower(b, { x: bx - 23, z: bz - 4, floors: 12, when: sofar(9, 5), seed: 5, panes: panes['amaravati-road'][0] }); tower(b, { x: bx + 25, z: bz - 4, floors: 12, when: sofar(7, 3), seed: 8, panes: panes['amaravati-road'][1] });
   for (const [ox, S] of [[-23, 9], [25, 7]]) { b.at(bx + ox, bz - 4, 0, topOf(S)).ink('#b98a5a'); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) b.box(-12.4 + i * 6.1 + (q % 2) * 0.3, 0, -10.4 + k * 6.8 + (q > 1) * 0.3, -12.34 + i * 6.1 + (q % 2) * 0.3, 1.25, -10.34 + k * 6.8 + (q > 1) * 0.3); }
   // scaffolding up the front of the first tower
-  b.at(bx - 23, bz - 4).ink('#caa06a'); for (let i = 0; i <= 9; i++) for (const d of [12.4, 13.8]) b.box(-13 + i * 2.9, 0, d - 0.05, -12.9 + i * 2.9, STILT + 9 * FH, d + 0.05, { top: false }); for (let f = 0; f <= 9; f++) b.box(-13.2, STILT + f * FH - 0.9, 12.3, 13.3, STILT + f * FH - 0.8, 13.9, { under: true });
+  const poles = new Mesher(1200); poles.at(bx - 23, bz - 4).ink('#caa06a'); for (let i = 0; i <= 9; i++) for (const d of [12.4, 13.8]) poles.box(-13 + i * 2.9, 0, d - 0.05, -12.9 + i * 2.9, STILT + 9 * FH, d + 0.05, { top: false }); for (let f = 0; f <= 9; f++) poles.box(-13.2, STILT + f * FH - 0.9, 12.3, 13.3, STILT + f * FH - 0.8, 13.9, { under: true });
+  const scaffold = add(poles, { height: null });
   b.at(bx + 40, bz + 32).ink('#7ea6b4').box(-7, 0, -3, 7, 3, 3).ink('#f3efe5').box(-7.3, 3, -3.3, 7.3, 3.2, 3.3); for (let i = 0; i < 9; i++) { b.at(bx - 46 + i * 5, bz + 34 + (i % 3) * 3, i, 0.18).ink(['#b06a52', '#cfc8b8', '#a79f8e'][i % 3]).box(-1.6, 0, -1, 1.6, 0.6 + (i % 4) * 0.3, 1); }
   for (let i = 0; i < 12; i++) { person(b, bx - 50 + rnd() * 96, bz + 22 + rnd() * 18, rnd() * 6, 0.18, { cloth: i % 2 ? '#e0a526' : '#d9793a' }); b.ink('#fffdf7').ball(0, 1.7, 0, 0.17, { seg: 7, rings: 5 }); }
   const arm = new Mesher(6000); b.at(bx + 1, bz - 22); crane(b, arm, 60); add(b);
@@ -107,9 +108,10 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   const makeFlat = bhk => {
     if (flats[bhk]) return flats[bhk];
     const f = buildFlat(PLANS[bhk], { px: dense < 0.7 ? 22 : 32, seed: bhk * 7 + 3, anisotropy: 8 }), group = new Group();
-    const fm = plaster({ city: false, indoor: true, map: f.floorTex }), sm = plaster({ city: false, indoor: true }), solid = new Mesh(f.solid, sm), glass = new Mesh(f.glass, clear); glass.renderOrder = 4;
+    const fm = plaster({ city: false, indoor: true, map: f.floorTex, own: { uPlan: { value: new Vector4(...f.plan) } } }), sm = plaster({ city: false, indoor: true }), solid = new Mesh(f.solid, sm), glass = new Mesh(f.glass, clear); glass.renderOrder = 4;
     const swing = new Mesh(new PlaneGeometry(f.size.w, f.size.d), new MeshBasicMaterial({ map: f.swings, transparent: true, depthWrite: false })); swing.rotation.x = -Math.PI / 2; swing.position.y = 0.03; swing.scale.y = -1; swing.material.side = DoubleSide; swing.visible = false; swing.renderOrder = 3;
-    group.add(new Mesh(f.floor, fm), solid, glass, swing); drawer.add(group); f.swing = swing;
+    const tall = new Mesh(f.above, sm); tall.visible = false;
+    group.add(new Mesh(f.floor, fm), solid, glass, swing, tall); drawer.add(group); f.swing = swing; f.tall = tall;
     // the full-height twin and the furniture throw the shadows, never seen themselves
     const t = new Mesh(f.cast, dW), u = new Mesh(f.solid, dW); for (const [m, src] of [[t, group], [u, solid]]) { m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.matrixWorld = src.matrixWorld; m.frustumCulled = false; flatCast.add(m); }
     return (flats[bhk] = { ...f, group, twins: [t, u] });
@@ -219,13 +221,16 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   // a room of the flat, tinted when it is picked from the list; and the door swings for the plan view
   const mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: 0xe0a526, ...CLEAR, opacity: 0.46 })); mark.material.color.setRGB(0.878, 0.647, 0.149); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; mark.visible = false; mark.renderOrder = 3; drawer.add(mark);
 
+  // the balcony somebody looks out from
+  const balcony = makeBalcony(clear); E.scene.add(balcony.group);
+
   // the window that lights when a visit is booked
   const mg = new Mesher(20); mg.ink('#ffb648', K.LAMP).quad([-1.5, -1.25, 0], [1.5, -1.25, 0], [1.5, 1.25, 0], [-1.5, 1.25, 0]); const mine = new Mesh(mg.geometry(), wall); mine.position.set(GOR[1][0] - TW / 4 - 0.3, FLOOR_Y + 2 * FH + 1.3, GOR[1][1] + TD / 2 + 0.06); mine.visible = false; E.scene.add(mine);
   // small lights that stand on each place
   const PINS = { station: AT.station, hospital: AT.hospital, brodipet: AT.brodipet, ring: AT.ring, nh16: AT.nh16 };
 
   return {
-    city, house: H, water, wet, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
+    city, house: H, name, water, wet, balcony, scaffold, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t), f = flats[3]; drawer.position.set(tx - TW / 2 + f.size.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - f.size.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
     tick(time, dt, front) {

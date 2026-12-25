@@ -39,7 +39,7 @@ export function Show({ from = 0, to = 1, rise = 44, as = 'div', edge = 0.045, cl
   return <M className={className} style={{ opacity, y, pointerEvents }} data-on={`${Math.max(0, from)} ${Math.min(1, to)}`} {...rest}>{children}</M>;
 }
 // the haze that words stand in: it gathers once a scene has settled and thins again before it goes, so it never has an edge
-export const Mist = ({ side = 'side', from = 0.065, to = 0.935 }) => <Show from={from} to={to} rise={0} edge={0.06} className={side === 'foot' ? 'mistfoot' : 'mistside'} aria-hidden="true" />;
+export const Mist = ({ from = 0.065, to = 0.935 }) => <Show from={from} to={to} rise={0} edge={0.06} className="mistside" aria-hidden="true" />;
 // which step of a scene is on
 export function useStep(n, from = 0, to = 1) {
   const { p } = useBeat(), [i, set] = useState(0);

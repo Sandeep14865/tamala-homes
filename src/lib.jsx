@@ -85,7 +85,6 @@ export const Arrow = () => (
 
 // true once the element comes within a screen or so of the viewport, and stays true: heavy embeds (a Google map,
 // with its own scripts) mount only then, so they cost nothing to visitors who never scroll that far
-export const useNear = (ref, margin = '600px 0px') => useInView(ref, { once: true, margin });
 
 // Keeps the keyboard inside an open layer (the phone menu, the photo viewer): Tab and Shift+Tab go round its controls
 // only, Escape closes it, and focus goes back where it was when it closes. `els` lists the layer's own elements

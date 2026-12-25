@@ -3,7 +3,7 @@
 import { BufferGeometry, BufferAttribute, ShapeUtils, Vector2 } from 'three';
 
 // what a surface is made of; the shader reads it (materials.js)
-export const K = { PLAIN: 0, FACADE: 1, GROUND: 2, GLASS: 3, LAMP: 4, PANE: 5, GRASS: 6, WATER: 7, METAL: 8, ROAD: 9, MUGGU: 10 };
+export const K = { PLAIN: 0, FACADE: 1, GROUND: 2, GLASS: 3, LAMP: 4, PANE: 5, GRASS: 6, WATER: 7, METAL: 8, ROAD: 9, MUGGU: 10, STONE: 13, FITTING: 14, WOOD: 15, FLOOR: 16, DOOR: 17 };
 export const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 export class Mesher {

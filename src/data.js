@@ -39,6 +39,9 @@ export const UNIT_TYPES = [
   { code: 'D', bhk: 3, area: 1640, facing: 'East' },
 ];
 
+// Every flat is a corner of its tower, with a balcony on both of its sides: which two flats look which way (north or west one first).
+export const LOOKS = { N: ['A', 'C'], E: ['C', 'D'], S: ['B', 'D'], W: ['A', 'B'] };
+
 // Small seeded random so every visit shows the same availability.
 function seeded(seed) {
   let s = seed >>> 0;

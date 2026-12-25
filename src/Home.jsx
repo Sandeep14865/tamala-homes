@@ -1,20 +1,23 @@
 // The home page is one day in Guntur: the name as a house full of people, a flight through its O into the morning, three
-// projects, a tower built by noon, a flat opened in the afternoon, the garden, the whole town at dusk, a visit booked at night.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+// projects, a tower built by noon, a flat opened in the afternoon, the garden, the whole town at night, the three projects side by side, a visit booked.
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useTransform } from 'framer-motion';
 import { Link, Arrow, EASE, useReady, tick } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
-import { Visit, Footer, Photo, gmaps } from './components.jsx';
+import { Visit, Footer, Photo } from './components.jsx';
+import { Town } from './town.jsx';
+import { Compare } from './compare.jsx';
+import { scrollToY } from './smooth.js';
 import { RoomTool, Rooms } from './rooms.jsx';
-import { useStage } from './World.jsx';
 import { stage, direct } from './world/stage.js';
-import { AT } from './world/places.js';
+import { HOME } from './world/places.js';
+import { Signs } from './signs.jsx';
 import { home } from './scripts.js';
-import { MAP, UNIT_TYPES, flatsFor } from './data.js';
-import { PAGES, ORDER, STAGES, AMENITIES } from './content.js';
+import { UNIT_TYPES, flatsFor } from './data.js';
+import { PAGES, ORDER, STAGES, AMENITIES, ALSO } from './content.js';
 
-const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'], ['Flats', '#flats', 'flat'], ['Amenities', '#amenities', 'life'], ['Locations', '#map', 'town']];
+const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'], ['Flats', '#flats', 'flat'], ['Amenities', '#amenities', 'life'], ['Locations', '#map', 'town'], ['Compare', '#compare', 'compare']];
 
 /* ---------- the first screen: the name, standing by the water with every flat lived in (world/homes.js) ---------- */
 // what most people come for, answered at once: how many flats of a size are available, and where
@@ -53,26 +56,27 @@ function Hero() {
   );
 }
 
-/* ---------- over the water, through the O of the name, and out over the town ---------- */
+/* ---------- over the water, through the O of the name, and up over the town until all three projects are in sight ---------- */
+const LIFTS = [[34, 100, 166], [22, 72, 122]], count = n => `${n} ${n === 1 ? 'flat' : 'flats'} available`;
 function Dive() {
+  const signs = useMemo(() => ORDER.map((k, i) => ({ id: k, at: HOME[k], first: 3 - i, lean: [0.1, 0.24, -0.26][i], to: `/projects/${k}`, body: <><b>{PAGES[k].short}</b><span><i>{PAGES[k].status}, </i><em>{count(LEFT[k][2] + LEFT[k][3])}</em></span></> })), []);
   return (
-    <Beat id="dive" h={2.8} className="beat--dive" label="promise-h">
-      <Show from={0.2} to={0.5} className="skytext"><h2 id="promise-h">We build only in Guntur</h2></Show>
-      <Show from={0.62} to={0.93} className="skytext skytext--small">
-        <p>Every flat is handed over with its approved plan, its title papers and one person at our office who answers your calls until the last key is given.</p>
-      </Show>
+    <Beat id="dive" h={2.4} className="beat--dive" label="promise-h">
+      <Show from={0.16} to={0.4} className="skytext"><h2 id="promise-h">We build only in Guntur</h2></Show>
+      <Show from={0.5} to={0.93} className="skytext skytext--three"><h2>Three projects. {['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>
+      <Flight signs={signs} />
     </Beat>
   );
 }
+function Flight({ signs }) { const { p } = useBeat(); return <Signs items={signs} beat="dive" whole="0.5 0.95" lifts={LIFTS} under=".skytext--three h2" className="signs--go" on={() => { const v = p.get(); return v > 0.52 ? Math.min(1, Math.max(0, (0.975 - v) * 25)) : 0; }} />; }
 
 /* ---------- morning: the three projects ---------- */
 function ProjectScene({ k, i }) {
   const p = PAGES[k], fact = n => (p.facts.find(f => f[0] === n) || [, ''])[1];
   return (
-    <Beat id={`p${i}`} name={i ? `project-${k}` : 'projects'} h={i ? 2.1 : 2.4} stop={0.22} className="beat--side" label={`p-${k}`}>
-      <Mist from={i ? 0.07 : 0.13} />
-      {i === 0 && <Show from={0} to={0} edge={0.07} className="skytext skytext--intro"><h2>Three projects.<br />{['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>}
-      <Show from={i ? 0.08 : 0.16} to={0.92} className="side wrap">
+    <Beat id={`p${i}`} name={i ? `project-${k}` : 'projects'} h={2.1} stop={0.22} className="beat--side" label={`p-${k}`}>
+      <Mist from={0.07} />
+      <Show from={0.08} to={0.92} className="side wrap">
         <p className={`state state--${i}`}>{p.status}</p>
         <h3 id={`p-${k}`} className="name">{p.short}</h3>
         <p className="side__say">{p.card}</p>
@@ -122,81 +126,32 @@ function Flat() {
   );
 }
 
-/* ---------- before sunset: the shared ground ---------- */
-function Life() {
-  return (
-    <Beat id="life" name="amenities" h={3.5} stop={0.1} className="beat--life" label="life-h">
-      <Mist side="foot" />
-      <h2 id="life-h" className="sr-only">Amenities: pool, clubhouse, pavilion and play area</h2>
-      {AMENITIES.map((m, i) => (
-        <Show key={m[0]} from={[0.06, 0.345, 0.6, 0.855][i]} to={[0.255, 0.53, 0.785, 0.95][i]} edge={0.035} className="life wrap">
-          <div><h3>{m[0]}</h3><p>{m[1]}</p></div>
-          <Photo src={m[2]} alt={m[3]} sizes="(max-width: 700px) 40vw, 300px" tilt={i % 2 ? 2 : -2.4} />
-        </Show>
-      ))}
-    </Beat>
-  );
-}
-
-/* ---------- dusk: the town, and how long it takes to get around it ---------- */
-const PIN = ['station', 'hospital', 'brodipet', 'ring', 'nh16'];
-const PLACE = { arundelpet: [AT.arundelpet[0] + 4, 34, AT.arundelpet[1]], 'amaravati-road': [AT.amaravati[0], 44, AT.amaravati[1]], gorantla: [-16, 56, -716] };
-function Pins({ sel, to, away }) {
-  const refs = useRef({}), live = useStage(s => s.state) === 'live', { p } = useBeat();
-  // each name stands to the right of its place, or to the left where it would run off the screen or into another name. Where
-  // there is room on neither side only the light stays, unless it was picked. A place the card covers is left out
-  useEffect(() => { if (!live) return; let size = {}, card = null, seen = 0, wait = 0; const side = {}, again = () => { size = {}; seen = wait = 0; }; addEventListener('resize', again);
-    const off = stage.engine.label(() => {
-      const v = p.get(), on = v > 0.2 && v < 1 ? Math.min(1, (v - 0.2) * 9) : 0;
-      if (on && !seen++) { const c = document.querySelector('.town__card'); card = c && innerWidth > innerHeight * 0.92 ? c.getBoundingClientRect().right : 0; }
-      const at = {}, names = Object.keys(refs.current).filter(k => refs.current[k]);
-      for (const k of names) {
-        const el = refs.current[k]; if (!on) { el.style.opacity = 0; continue; }
-        const q = stage.engine.where(PLACE[k] || [AT[k][0], 12, AT[k][1]]), hid = !q || q[0] < card + 8; el.style.opacity = hid ? 0 : on; if (!q) continue;
-        el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`; if (!hid) at[k] = q;
-      }
-      if (!on || wait-- > 0) return; wait = 20;
-      // the three projects choose first, then the place that was picked, then the rest
-      const put = [], picked = k => refs.current[k].classList.contains('is-on'), order = Object.keys(at).sort((a, b) => (picked(b) - picked(a)) || (!!PLACE[b] - !!PLACE[a]));
-      for (const k of order) {
-        const el = refs.current[k], b = el.firstChild, [x, y] = at[k], s = size[k] = size[k] || [b.offsetWidth, b.offsetHeight];
-        const box = left => (left ? [x - 12 - s[0], x - 12] : [x + 12, x + 12 + s[0]]), free = left => { const [l, r] = box(left); return l > card + 6 && r < innerWidth - (stage.tall ? 6 : 20) && !put.some(o => l < o[1] + 4 && r > o[0] - 4 && Math.abs(y - o[2]) < s[1] + 1); };
-        const was = side[k] || 0, now = free(was) ? was : free(!was) ? !was : null, left = now === null ? x + 18 + s[0] > innerWidth : now;
-        el.classList.toggle('is-shy', now === null && !picked(k)); el.classList.toggle('is-left', !!left); if (now !== null) side[k] = now; if (now !== null || picked(k)) put.push([...box(left), y]);
-      }
-    });
-    return () => { off(); removeEventListener('resize', again); };
-  }, [live, p, sel]);
-  return <div className="pins" aria-hidden="true" style={away ? { visibility: 'hidden' } : undefined}>{ORDER.map(k => <span key={k} className={`pin pin--home${sel === k ? ' is-on' : ''}`} ref={el => { refs.current[k] = el; }}><b>{PAGES[k].short}</b></span>)}
-    {MAP.landmarks.map((l, i) => <span key={l.name} className={`pin${to === i ? ' is-on' : to >= 0 ? ' is-off' : ''}`} ref={el => { refs.current[PIN[i]] = el; }}><b>{l.name.startsWith('Government ') && <i>Government </i>}{l.name.replace('Government ', '')}<em className="num">{l.min[sel]} min</em></b></span>)}</div>;
-}
-const enc = encodeURIComponent, inGuntur = q => `${q}, Guntur, Andhra Pradesh`;
-function Town() {
-  const [sel, setSel] = useState('arundelpet'), [to, setTo] = useState(-1), [map, setMap] = useState(false);
-  const p = PAGES[sel], from = inGuntur(p.place), dest = to >= 0 ? MAP.landmarks[to] : null;
-  useEffect(() => { stage.way.from = ORDER.indexOf(sel); stage.way.pick = to; }, [sel, to]);
-  const src = dest ? `https://www.google.com/maps?saddr=${enc(from)}&daddr=${enc(inGuntur(dest.name))}&output=embed` : `https://www.google.com/maps?q=${p.ll}&z=15&output=embed`;
-  const pick = k => { setSel(k); setTo(-1); };
-  const keys = e => { const i = ORDER.indexOf(sel), n = ORDER.length, j = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key]; if (j === undefined) return; e.preventDefault(); pick(ORDER[j]); document.getElementById(`map-tab-${ORDER[j]}`).focus(); };
+/* ---------- afternoon: the shared ground, place by place, and which project has what ---------- */
+const MID = [0.17, 0.45, 0.7, 0.95];   // where in the scene each place stands still
+const Has = ({ yes }) => (yes ? <><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.6 3.3 3.3L13 4.6" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg><span className="sr-only">Yes</span></> : <><span aria-hidden="true" className="shared__no" /><span className="sr-only">No</span></>);
+function Shared() {
+  const i = useStep(4, 0.04, 1.1), box = useRef(null), row = (name, list) => ORDER.map(k => <td key={k}><Has yes={list.includes(k)} /></td>);
+  const go = n => { tick(); const r = box.current.closest('.beat').getBoundingClientRect(); scrollToY(r.top + scrollY + (r.height - innerHeight) * MID[n]); };
   return (
     <>
-      <Pins sel={sel} to={to} away={map} />
-      <Show from={0.16} to={0.97} className="town wrap">
-        <div className="slab town__card">
-          <h2 id="map-h">Where we build in Guntur</h2>
-          <div className="seg" role="tablist" aria-label="Projects" onKeyDown={keys}>{ORDER.map(k => <button key={k} id={`map-tab-${k}`} type="button" role="tab" aria-selected={sel === k} aria-controls="map-panel" tabIndex={sel === k ? 0 : -1} onClick={() => pick(k)}>{PAGES[k].short}</button>)}</div>
-          <div id="map-panel" role="tabpanel" aria-labelledby={`map-tab-${sel}`}>
-            <p className="town__lead">Drive times from {p.short}</p>
-            <ul className="rows">{MAP.landmarks.map((l, i) => <li key={l.name} className={to === i ? 'is-on' : undefined}><button type="button" className="rows__btn" aria-pressed={to === i} onClick={() => setTo(t => (t === i ? -1 : i))}><span>{l.name}</span><span className="num">{l.min[sel]} min</span></button></li>)}</ul>
-          </div>
-          <p className="town__links"><button type="button" className="link" aria-expanded={map} onClick={() => setMap(m => !m)}>{map ? 'Close the street map' : 'Open the street map'}</button><a className="link" href={dest ? `https://www.google.com/maps/dir/?api=1&origin=${enc(from)}&destination=${enc(inGuntur(dest.name))}` : gmaps(from)} target="_blank" rel="noopener">Google Maps<Arrow /></a></p>
-          <p className="town__note">The town here is a model, not a survey. Times are for a weekday morning.</p>
-        </div>
-        <AnimatePresence>{map && <motion.div className="slab town__map" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.4, ease: EASE }}><iframe key={src} src={src} title={dest ? `Google map: the way from ${p.short} to ${dest.name}` : `Google map of ${p.place}, Guntur`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></motion.div>}</AnimatePresence>
-      </Show>
+      <div className="tool tool--life" ref={box}><div className="slab avail shared">
+        <h2 id="life-h">Amenities by project</h2>
+        <table>
+          <thead><tr><td />{ORDER.map(k => <th key={k} scope="col">{PAGES[k].short}</th>)}</tr></thead>
+          <tbody>
+            {AMENITIES.map((m, n) => <tr key={m[0]} className={n === i ? 'is-on' : undefined}><th scope="row"><button type="button" aria-label={`${m[0]}: show it`} aria-current={n === i ? 'true' : undefined} onClick={() => go(n)}>{m[0].replace("Children's play", 'Play')}</button></th>{row(m[0], m[4])}</tr>)}
+            {ALSO.map(([name, list]) => <tr key={name}><th scope="row">{name}</th>{row(name, list)}</tr>)}
+          </tbody>
+        </table>
+        <div className="shared__say"><AnimatePresence mode="popLayout" initial={false}><motion.p key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: EASE }}><b>{AMENITIES[i][0]}.</b> {AMENITIES[i][1]}</motion.p></AnimatePresence></div>
+        <p className="avail__hint">The model shows the garden at Gorantla.</p>
+      </div></div>
+      <div className="stageprint stageprint--life" aria-hidden="true"><AnimatePresence>{AMENITIES.map((m, n) => n === i && (
+        <motion.div key={m[2]} initial={{ opacity: 0, y: 60, rotate: 6 }} animate={{ opacity: 1, y: 0, rotate: 0 }} exit={{ opacity: 0, y: -24, rotate: -3 }} transition={{ duration: 0.65, ease: EASE }}><Photo src={m[2]} alt="" sizes="(max-width: 860px) 34vw, 300px" tilt={[2.2, -2, 2.4, -2.6][n]} /></motion.div>))}</AnimatePresence></div>
     </>
   );
 }
+const Life = () => <Beat id="life" name="amenities" h={3.3} stop={0.15} className="beat--side beat--life" label="life-h"><Shared /></Beat>;
 
 export default function Home() {
   useLayoutEffect(() => { document.title = 'Tamala Homes: 2 and 3 BHK apartments in Guntur'; direct(home, 'home'); }, []);
@@ -211,6 +166,7 @@ export default function Home() {
         <Flat />
         <Life />
         <Beat id="town" name="map" h={2.5} stop={0.34} className="beat--town" label="map-h"><Town /></Beat>
+        <Compare />
         <Visit heading="Site visits, seven days a week" lead="Tell us the project and a day. We call to confirm a time and send a car from the office in Brodipet." />
       </main>
       <Footer />

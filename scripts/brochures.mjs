@@ -127,19 +127,18 @@ const contact = (img, heading, lead, links) => page('night', `<img class="bleed"
   <div class="office"><div><h3>Sales office</h3><p>Brodipet, Guntur</p></div><div><h3>Hours</h3>${HOURS.map(([d, t]) => `<p>${d}<br>${t}</p>`).join('')}</div><div><h3>On our website</h3>${links.map(([t, u]) => `<p><a href="${SITE}${u}">${t}</a></p>`).join('')}</div></div>
   <p class="small">Sizes and dates are indicative until the sale agreement. Some photographs show flats and amenities of the kind we build, not the project itself. The pictures of the buildings and the town are our own model.</p>`);
 
-// what the grounds of the two larger projects hold (Arundelpet's are among its facts)
-const MORE = { 'amaravati-road': "Lap pool, clubhouse, gym and children's play area", gorantla: "Lap pool, clubhouse, garden pavilion and children's play area" };
 const PIN = ['station', 'hospital', 'brodipet', 'ring', 'nh16'];
 async function projectBook(k, T, F) {
-  const p = PAGES[k], i = ORDER.indexOf(k), foot = n => [p.name, n], am = (p.facts.find(([f]) => f === 'Amenities') || [, MORE[k]])[1];
-  const g = await Promise.all(p.gallery.map(([src], n) => (n ? photo(src, 640, 430) : photo(src, 1240, 800))));
+  const p = PAGES[k], i = ORDER.indexOf(k), foot = n => [p.name, n], am = p.facts.find(([f]) => f === 'Amenities')[1];
+  // the photographs fill the page however many there are: three wide ones, or a large one with pairs under it and the odd one wide at the foot
+  const N = p.gallery.length, size = n => (N === 3 ? [1240, 492] : n === 0 ? [1240, N % 2 ? 800 : 680] : n === N - 1 && N % 2 === 0 ? [1240, 417] : [640, 430]), g = await Promise.all(p.gallery.map(async ([src], n) => `<img src="${await photo(src, ...size(n))}"${size(n)[0] > 640 ? ' class="wide"' : ''} alt="">`));
   const pin = (key, html, cls = '') => { const [x, y] = T[k].pins[key]; return `<span class="pin ${cls}${x > 0.62 ? ' is-left' : ''}" style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%"><i></i><b>${html}</b></span>`; };
   return [
     cover(T[k].pics[0], p.short, p.title, p.status, i),
     page('paper has-band', `<img class="band" src="${T[k].pics[1]}" alt=""><h2>${esc(p.overviewH)}</h2><p class="lead">${esc(p.overviewP)}</p>${facts([...p.facts.filter(([f]) => f !== 'Amenities'), ['Amenities', am]], 'facts--end')}`, foot(2)),
     plan(3, F, foot(3)), plan(2, F, foot(4)),
     page('paper', `<h2>Room by room</h2><p class="lead">The 3 BHK from our model, seen from above with the ceiling off.</p><div class="looks">${F.rooms.map(({ id, img }) => { const P = PLANS[3], r = P.rooms.find(q => q.id === id); return `<div><img src="${img}" alt=""><h3>${title(r)}</h3><p><b>${r.w} × ${r.d} ft</b></p><p>${about(P, r)}</p></div>`; }).join('')}</div>`, foot(5)),
-    page('paper', `<h2>Inside a finished flat</h2><div class="wall">${g.map(src => `<img src="${src}" alt="">`).join('')}</div>`, foot(6)),
+    page('paper', `<h2>${p.galleryH}</h2><div class="wall">${g.join('')}</div>`, foot(6)),
     page('dusk has-band', `<div class="band band--town"><img src="${T[k].town}" alt="">${ORDER.map(o => pin(o, PAGES[o].short, `pin--home${o === k ? ' is-on' : ''}`)).join('')}${MAP.landmarks.map((l, n) => pin(PIN[n], esc(l.name))).join('')}</div><h2>Getting around from ${esc(p.short)}</h2><ul class="times">${MAP.landmarks.map(l => `<li><span>${esc(l.name)}</span><span>${l.min[k]} min</span></li>`).join('')}</ul><p class="note">Drive times on a weekday morning. The town in the picture is a model, not a survey.</p>`, foot(7)),
     contact(T[k].pics[2], `Visit ${p.short} this week`, 'Tell us a day. We call to confirm a time and send a car from our office in Brodipet.', [['Book a site visit', `/projects/${k}/#visit`], ['See the flats available', `/projects/${k}/#availability`]]),
   ];
