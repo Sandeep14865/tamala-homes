@@ -2,8 +2,10 @@
 // planters, a pierced screen up the stair. Each part knows when it goes up, so one tower can stand finished, half built,
 // or rise as the page scrolls. Metres; a tower stands on its own origin.
 import { K, rng } from './mesher.js';
+import { FH, STILT } from './places.js';
 
-export const FH = 3.1, STILT = 3.5, TW = 26, TD = 22;
+export { FH, STILT };
+export const TW = 26, TD = 22;
 export const topOf = floors => STILT + floors * FH;
 const WALL = '#f6f2e9', TRIM = '#fffdf7', GREEN = '#2f6b52', SOFFIT = '#e0a526', RAIL = '#39443f';
 
@@ -86,7 +88,7 @@ export function plot(m, x, z, hw, hd, gate = -1) {
 }
 
 // a tower crane: the mast stands with the site, the arm turns by itself
-export function crane(mast, arm, h) {
+export function crane(mast, arm, h, rope = 11) {
   const Y = '#e0a526';
   mast.ink('#cfc8b8').box(-2.6, 0, -2.6, 2.6, 1, 2.6).ink(Y);
   const lattice = (m, len, w, at) => { for (const [a, b] of [[-w, -w], [w, -w], [-w, w], [w, w]]) at(m, 0, a, b, len, a, b, 0.1); const n = Math.round(len / (w * 2.1)); for (let i = 0; i < n; i++) { const p = (i / n) * len, q = ((i + 1) / n) * len; for (const [a, b, c, d] of [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]]) i % 2 ? at(m, p, a, b, q, c, d, 0.055) : at(m, p, c, d, q, a, b, 0.055); } };
@@ -94,7 +96,7 @@ export function crane(mast, arm, h) {
   const bar = (m, p, q, r) => { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d), u = Math.abs(d[1]) < l * 0.9 ? [0, 1, 0] : [1, 0, 0]; let s = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]; const sl = Math.hypot(...s); s = s.map(v => v / sl * r); let t = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]].map(v => v / l); const c = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [a * s[0] + b * t[0], a * s[1] + b * t[1], a * s[2] + b * t[2]]); const P = (o, i) => [o[0] + c[i][0], o[1] + c[i][1], o[2] + c[i][2]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(P(p, i), P(p, j), P(q, j), P(q, i)); } };
   lattice(mast, h, 0.85, (m, p, a, b, q, c, d, r) => bar(m, [a, p + 1, b], [c, q + 1, d], r));
   arm.ink(Y); lattice(arm, 38, 0.62, (m, p, a, b, q, c, d, r) => bar(m, [p, a + 0.6, b], [q, c + 0.6, d], r)); lattice(arm, 13, 0.62, (m, p, a, b, q, c, d, r) => bar(m, [-p, a + 0.6, b], [-q, c + 0.6, d], r));
-  bar(arm, [0, 0, 0], [0, 7, 0], 0.3); bar(arm, [0, 7, 0], [26, 1.2, 0], 0.05); bar(arm, [0, 7, 0], [-12, 1.2, 0], 0.05); arm.ink('#b7b1a2').box(-13, -1.6, -1, -10, 0.6, 1).ink('#fffdf7').box(0.8, -1.4, 0.7, 2.6, 0.7, 2.2).ink('#3a3f3c'); bar(arm, [27, 0, 0], [27, -11, 0], 0.03); arm.ink('#e9e4d8').box(25, -12.6, -1.6, 29, -11.6, 1.6, { under: true });
+  bar(arm, [0, 0, 0], [0, 7, 0], 0.3); bar(arm, [0, 7, 0], [26, 1.2, 0], 0.05); bar(arm, [0, 7, 0], [-12, 1.2, 0], 0.05); arm.ink('#b7b1a2').box(-13, -1.6, -1, -10, 0.6, 1).ink('#fffdf7').box(0.8, -1.4, 0.7, 2.6, 0.7, 2.2).ink('#3a3f3c'); bar(arm, [27, 0, 0], [27, -rope, 0], 0.03); arm.ink('#e9e4d8').box(25, -rope - 1.6, -1.6, 29, -rope - 0.6, 1.6, { under: true });
 }
 
 // the outline of a tower that isn't there yet, as pairs of points for thin drawn lines

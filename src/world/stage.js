@@ -38,14 +38,11 @@ const KEYS = Object.keys(REST);
 let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
 export function direct(make, key) { script = make; stage.key = key; curves = kept = null; bar = null; measure(); }   // bar: a new page has a new bar, still without its colour
 const root = document.documentElement;
-// how far to the right the words of a scene reach: by the letters themselves, not by their boxes. A step's title counts at the size it has when its turn comes
+// how far to the right the words of a scene reach: by the letters themselves, not by their boxes
 const letters = document.createRange();
 function reach(el) {
-  const titles = [...el.querySelectorAll('li h3')], on = el.querySelector('li.is-on h3'), size = e => parseFloat(getComputedStyle(e).fontSize), walk = document.createTreeWalker(el, 4); let far = 0;
-  for (const h of titles) h.style.transition = 'none';   // they grow and shrink over half a second: what counts is where that ends
-  const big = on ? size(on) : 0;
-  while (walk.nextNode()) { const n = walk.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('.sr-only, .print, [aria-hidden=true]')) continue; const k = big && e.matches('li h3') ? Math.max(1, big / size(e)) : 1; letters.selectNodeContents(n); for (const q of letters.getClientRects()) far = Math.max(far, q.left + q.width * k); }
-  for (const h of titles) h.style.transition = '';
+  const walk = document.createTreeWalker(el, 4); let far = 0;
+  while (walk.nextNode()) { const n = walk.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('.sr-only, .print, [aria-hidden=true]')) continue; letters.selectNodeContents(n); for (const q of letters.getClientRects()) far = Math.max(far, q.right); }
   return far;
 }
 export function measure() {
@@ -56,7 +53,7 @@ export function measure() {
   const shots = script(stage.tall), last = { ...REST }, x = [], rows = [], stops = [], docH = document.documentElement.scrollHeight - H; marks = []; spans = {}; tallness = H;
   // solid walls of the page: while one fills the screen there is nothing of the model to see, so nothing is drawn
   walls = [...document.querySelectorAll('.wall')].map(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).reduce((a, w) => { const l = a[a.length - 1]; if (l && w[0] <= l[1] + 2) l[1] = Math.max(l[1], w[1]); else a.push(w); return a; }, []);
-  let beat = null, fit = null, beside = null, far = 0, stick = null;
+  let beat = null, fit = null, low = null, beside = null, far = 0, stick = null; const foot = parseFloat(getComputedStyle(root).getPropertyValue('--foot')) || 12;   // what the cards at the foot of a tall screen leave free below them
   for (const s of shots) {
     const el = document.querySelector(`[data-beat="${s.beat}"]`); if (!el) continue;
     const r = el.getBoundingClientRect(), top = r.top + scrollY, y = Math.min(docH, Math.max(0, s.from === 'enter' ? top - H + s.t * r.height : top + s.t * Math.max(0, r.height - H)));
@@ -65,10 +62,18 @@ export function measure() {
     // on a phone the words take the lower part of the screen. The haze behind them is made as tall as they are (--words), and
     // the subject is centred in what is left above them, smaller if it must be. fit holds for the whole scene: the words, the
     // subject's height over the screen's width, and how far its middle stands below the point looked at (scripts.js)
-    if (s.beat !== beat) { beat = s.beat; fit = beside = null; far = 0; spans[beat] = [top, r.height]; stick = el.querySelector('.beat__stick'); const c = stick && stick.querySelector(':scope > .side'); if (c) { stick.style.setProperty('--words', `${c.offsetHeight}px`); if (watch && !c.matches('.build')) watch.observe(c); } }
+    if (s.beat !== beat) { beat = s.beat; fit = low = beside = null; far = 0; spans[beat] = [top, r.height]; stick = el.querySelector('.beat__stick'); const c = stick && stick.querySelector(':scope > .side'); if (c) { stick.style.setProperty('--words', `${c.offsetHeight}px`); if (watch) watch.observe(c); } }
     const row = { ...last, mid: last.sy };
-    if (s.p && s.p.fit !== undefined) fit = s.p.fit;
-    if (stage.tall && fit) { const c = el.querySelector(fit[0]); if (c) { if (watch && !c.matches('.build')) watch.observe(c); stick.style.setProperty('--card', `${c.offsetHeight}px`); const free = Math.max(110, stick.offsetHeight - c.offsetHeight - 78), k = Math.max(1, (fit[1] * W * 1.04) / free); row.w *= k; row.mid = (66 + free / 2) / full - 0.5; row.sy = row.mid - (fit[2] * W) / k / full; } }
+    // A fourth value names words that stand above the subject: then it has the room between them and the card. A wide screen whose
+    // card lies along the bottom does the same, with a fit of its own
+    if (s.fit !== undefined) low = s.fit; if (s.p && s.p.fit !== undefined) fit = s.p.fit;
+    const on = stage.tall ? fit : low, c = on && el.querySelector(on[0]);
+    if (c) {
+      if (watch) watch.observe(c); stick.style.setProperty('--card', `${c.offsetHeight}px`);
+      const above = on[3] && el.querySelector(on[3]), roof = above ? above.offsetTop + above.offsetHeight + (above.offsetParent === stick ? 0 : above.offsetParent.offsetTop) + 8 : 66;
+      const under = stage.tall ? (c.matches('.side') ? 12 : foot) : parseFloat(getComputedStyle(c).bottom) + 14;
+      const free = Math.max(110, stick.offsetHeight - c.offsetHeight - under - roof), k = Math.max(1, (on[1] * W * 1.04) / free); row.w *= k; row.mid = (roof + free / 2) / full - 0.5; row.sy = row.mid - (on[2] * W) / k / full;
+    }
     // on a wide screen the words stand to the left, and the subject begins a little to the right of the longest line, smaller if it
     // must be. beside: how far the subject reaches to the left and to the right of the point looked at, over the screen's width
     if (s.beside) beside = s.beside;

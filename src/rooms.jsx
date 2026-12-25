@@ -19,12 +19,13 @@ export function RoomTool({ id, as: H = 'h2', extra }) {
   useEffect(() => { stage.study.tell = k => { setWalk(false); setRoom(o => (o === k ? null : k)); }; return () => { stage.study.tell = null; }; }, []);
   // the walk: three seconds in each room, then back to the whole flat
   useEffect(() => { if (!walk) return; const i = rooms.findIndex(q => q.id === room), t = setTimeout(() => { if (i === rooms.length - 1) { setRoom(null); setWalk(false); } else setRoom(rooms[i + 1].id); }, i < 0 ? 60 : 3000); return () => clearTimeout(t); }, [walk, room, rooms]);
-  // the names stand in one long row on a phone: the chosen one is brought into sight
-  useEffect(() => { const el = row.current, b = el && el.querySelector('[aria-pressed="true"]'); if (b && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: stage.calm ? 'auto' : 'smooth' }); }, [room]);
+  // the names stand in one long row on a phone: the chosen one, and the one the keyboard stands on, are brought into sight
+  const bring = b => { const el = row.current; if (b && el && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: stage.calm ? 'auto' : 'smooth' }); };
+  useEffect(() => { bring(row.current && row.current.querySelector('[aria-pressed="true"]')); }, [room]);
   return (
     <div className="slab look">
       <div className="look__top"><H id={id}>The flat, room by room</H><div className="seg" role="group" aria-label="Flat type">{[2, 3].map(n => <button key={n} type="button" aria-pressed={bhk === n} onClick={() => { setWalk(false); setBhk(n); }}>{PLANS[n].label}</button>)}</div></div>
-      <div className="look__rooms" role="group" aria-label="Rooms" ref={row}>
+      <div className="look__rooms" role="group" aria-label="Rooms" ref={row} onFocus={e => { if (e.target.matches(':focus-visible')) bring(e.target); }}>
         <button type="button" aria-pressed={!room} onClick={() => pick(null)}>Whole flat</button>
         {rooms.map(q => <button key={q.id} type="button" aria-pressed={room === q.id} onClick={() => pick(q.id)} onMouseEnter={() => { stage.study.over = q.id; }} onMouseLeave={() => { stage.study.over = null; }}>{q.name}</button>)}
       </div>

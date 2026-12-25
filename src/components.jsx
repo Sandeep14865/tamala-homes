@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { Link, BASE, Arrow, tick, srcSet } from './lib.jsx';
-import { Muggu, PLAZA, SMALL, Te } from './World.jsx';
+import { Muggu, PLAZA, SMALL, Te, useStage } from './World.jsx';
 import { stage } from './world/stage.js';
 import { CONTACT } from './data.js';
 import { PAGES, ORDER, HOURS } from './content.js';
@@ -30,6 +30,8 @@ export function Wall({ id, label, className = '', children }) {
 export function VisitForm({ project }) {
   const [v, setV] = useState({ name: '', phone: '', project: project || 'Arundelpet', date: '' });
   const [err, setErr] = useState({}), [sent, setSent] = useState(false);
+  // somebody who comes for a tower that is not finished can see a finished flat on the same day. A project's page ticks it for them (Tour in Project.jsx)
+  const both = useStage(s => !!s.both), rising = v.project !== PAGES.arundelpet.short;
   const set = k => e => { setV(s => ({ ...s, [k]: e.target.value })); setErr(s => ({ ...s, [k]: undefined })); };
   const check = (k, val) => k === 'name' ? (val.trim().length < 2 && 'Write the name we should ask for when we call.')
     : k === 'phone' ? (val.replace(/\D/g, '').length < 10 && 'Write a 10 digit mobile number so we can call you.')
@@ -43,7 +45,7 @@ export function VisitForm({ project }) {
     if (Object.keys(er).length) { const first = e.currentTarget.querySelector(`[name="${Object.keys(er)[0]}"]`); first && first.focus(); return; }
     // the request goes out as a WhatsApp message, filled in and ready to send: that is how most families here reach us
     const day = new Date(v.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-    const msg = `Hello Tamala Homes, I would like to book a site visit.\nName: ${v.name}\nPhone: ${v.phone}\nProject: ${v.project}\nDay: ${day}`;
+    const msg = `Hello Tamala Homes, I would like to book a site visit.\nName: ${v.name}\nPhone: ${v.phone}\nProject: ${v.project}${rising && both ? ', and the finished flat in Arundelpet' : ''}\nDay: ${day}`;
     const w = window.open(wa(msg), '_blank', 'noopener'); if (!w) window.location.href = wa(msg);
     setSent(true); stage.booked = true; tick();
   };
@@ -69,6 +71,7 @@ export function VisitForm({ project }) {
         <div className="days">{days.map(d => <label key={d.iso} className={`day${v.date === d.iso ? ' is-on' : ''}`}><input type="radio" name="date" value={d.iso} checked={v.date === d.iso} onChange={set('date')} aria-describedby={err.date ? 'f-date-err' : undefined} /><span className="day__w">{d.week}</span><span className="day__d num">{d.day}</span><span className="day__m">{d.month}</span></label>)}</div>
         <AnimatePresence>{err.date && <motion.p className="field__error" id="f-date-err" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{err.date}</motion.p>}</AnimatePresence>
       </fieldset>
+      {rising && <label className="tickbox"><input type="checkbox" checked={both} onChange={e => { tick(); stage.tell({ both: e.target.checked }); }} /><i aria-hidden="true" />Also show me the finished flat in Arundelpet</label>}
       <div className="form__foot">
         <button className="btn btn--wide" type="submit">Book a site visit<Arrow /></button>
         <div className={`form__note${sent ? ' is-sent' : ''}`} role="status">{sent && <Drawn />}<p>{sent ? 'WhatsApp opens with your request filled in. Send it and we call you within a day.' : 'Opens WhatsApp with your request filled in. We call you within a day to fix the time.'}</p></div>

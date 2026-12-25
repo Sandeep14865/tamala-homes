@@ -8,13 +8,13 @@ import { direct } from './world/stage.js';
 import { quiet } from './scripts.js';
 import { LEGAL, CREDITS } from './content.js';
 
-const LINKS = [['Projects', '/#projects'], ['Building', '/#build'], ['Flats', '/#flats'], ['Amenities', '/#amenities'], ['Locations', '/#map']];
+const LINKS = [['Projects', '/#projects'], ['Building', '/#build'], ['Flats', '/#flats'], ['Amenities', '/#amenities'], ['Locations', '/#map'], ['Compare', '/#compare']];
 export default function Legal({ kind }) {
   const title = kind === 'credits' ? 'Credits' : kind === 'missing' ? 'This page does not exist' : LEGAL[kind].title;
   useLayoutEffect(() => { document.title = `${title}: Tamala Homes, Guntur`; direct(quiet, kind); }, [title, kind]);
   return (
     <>
-      <Nav links={LINKS} />
+      <Nav links={LINKS} visit="/#visit" />
       <main id="main" data-beat="doc">
         <Wall label="doc-h" className="wall--doc">
           <h1 id="doc-h">{title}</h1>

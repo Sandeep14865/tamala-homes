@@ -4,7 +4,7 @@ import { Mesh, Group, InstancedMesh, CustomBlending, SrcAlphaFactor, ZeroFactor,
 import { K, Mesher, rng } from './mesher.js';
 import { U, CLEAR, plaster, pane, pool, drawn, depthOf, heightOf } from './materials.js';
 import { buildCity, AT, roadGap } from './city.js';
-import { FLOORS } from './places.js';
+import { FLOORS, GOR, GF, WHEN } from './places.js';
 import { treeShape, palmShape, plant, sky, lampLight } from './flora.js';
 import { tower, plot, crane, outline, topOf, STILT, FH, TW, TD } from './towers.js';
 import { garden, person } from './garden.js';
@@ -13,7 +13,7 @@ import { makeBalcony } from './balcony.js';
 import { muggu, paintMuggu } from './muggu.js';
 import { PLANS } from '../data.js';
 
-export const GOR = [[-66, -716], [-16, -724], [34, -712]], GF = 14, POOL = [-20, -652];
+export const POOL = [-20, -652];
 export const FLAT_FLOOR = 7;                                    // the floor whose flat slides out, on the first Gorantla tower
 const FLOOR_Y = STILT + FLAT_FLOOR * FH;
 
@@ -83,8 +83,7 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   const g = new Mesher(90000), lines = [], [cx, cz] = [-32, -676];
   plot(g, cx, cz, 88, 80);
   const flatHere = (f, side, s) => f === FLAT_FLOOR && (side === 'C' || (side === 'W' && s > 0) || (side === 'S' && s < 0));
-  const plan = i => (p, f) => { const o = i * 0.045, k = f / GF; return { raft: 0.02 + o, columns: 0.05 + o + 0.38 * k, slab: 0.075 + o + 0.38 * k, wall: 0.42 + o + 0.25 * k, glass: 0.48 + o + 0.25 * k, trim: 0.62 + o + 0.18 * k, roof: 0.6 + o, green: 0.82 + o + 0.05 * k }[p]; };
-  GOR.forEach(([x, z], i) => { tower(g, { x, z, floors: GF, when: plan(i), seed: 11 + i, open: i ? null : flatHere, plants: city.trees, panes: panes.gorantla[i] }); outline({ x, z, floors: GF }, lines); });
+  GOR.forEach(([x, z], i) => { tower(g, { x, z, floors: GF, when: WHEN(i), seed: 11 + i, open: i ? null : flatHere, plants: city.trees, panes: panes.gorantla[i] }); outline({ x, z, floors: GF }, lines); });
   await breathe();
   garden(g, { x: POOL[0], z: POOL[1], when: p => ({ deck: 0.78, water: 0.82, things: 0.86, people: 0.93 }[p]), trees: city.trees, palms: city.palms });
   g.step(0.76, -1).at(0, 0).ink('#e2dccd'); for (const [x0, z0, x1, z1] of [[-116, -680, 52, -675.5], [-92, -752, -88, -600], [44, -752, 48, -600], [-92, -622, 48, -618], [-22, -676, -18, -662], [-68, -700, -64, -676], [-18, -708, -14, -676], [32, -696, 36, -676]]) g.box(x0, 0.28, z0, x1, 0.36, z1);
@@ -99,7 +98,7 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
   const ink = { uShow: { value: 1 }, uRise: { value: 0 }, uInk: { value: new Vector3(0.06, 0.14, 0.11) } }, draft = new LineSegments(lg, drawn(ink)); draft.frustumCulled = false; draft.renderOrder = 3; E.scene.add(draft);
   // two cranes that come with the work and leave with it
   const lift = new Group(), jibs = []; E.scene.add(lift);
-  for (const [x, z, h, a] of [[-41, -738, 62, 0.5], [9, -736, 66, 2.4]]) { const mast = new Mesher(5000), top2 = new Mesher(6000); mast.at(0, 0); crane(mast, top2, h); const g1 = new Mesh(mast.geometry(), wall), g2 = new Mesh(top2.geometry(), wall); g2.position.y = h + 1; g2.rotation.y = a; const c = new Group(); c.position.set(x, 0, z); c.add(g1, g2); lift.add(c); jibs.push(g2); for (const m of [g1, g2]) { const t = new Mesh(m.geometry, dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; t.matrixWorld = m.matrixWorld; t.frustumCulled = false; E.casters.add(t); } }
+  for (const [x, z, h, a] of [[-41, -738, 57, 0.5], [9, -736, 60, 2.4]]) { const mast = new Mesher(5000), top2 = new Mesher(6000); mast.at(0, 0); crane(mast, top2, h, 6); const g1 = new Mesh(mast.geometry(), wall), g2 = new Mesh(top2.geometry(), wall); g2.position.y = h + 1; g2.rotation.y = a; const c = new Group(); c.position.set(x, 0, z); c.add(g1, g2); lift.add(c); jibs.push(g2); for (const m of [g1, g2]) { const t = new Mesh(m.geometry, dW); t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; t.matrixWorld = m.matrixWorld; t.frustumCulled = false; E.casters.add(t); } }
   await breathe();
 
   /* ---- the flat that slides out like a drawer, and the two panels that let it through ---- */
@@ -117,7 +116,7 @@ export async function buildModel(E, { dense = 1, breathe = async () => {} } = {}
     return (flats[bhk] = { ...f, group, twins: [t, u] });
   };
   makeFlat(3);
-  const panels = new Mesher(3000); tower(panels, { x: 0, z: 0, floors: GF, seed: 11, when: (p, f) => (f === FLAT_FLOOR && ['wall', 'glass', 'trim', 'green'].includes(p) ? plan(0)(p, f) : null), open: (f, side, s) => !flatHere(f, side, s) });
+  const panels = new Mesher(3000); tower(panels, { x: 0, z: 0, floors: GF, seed: 11, when: (p, f) => (f === FLAT_FLOOR && ['wall', 'glass', 'trim', 'green'].includes(p) ? WHEN(0)(p, f) : null), open: (f, side, s) => !flatHere(f, side, s) });
   const hatch = new Mesh(panels.geometry(true), rise); hatch.position.set(tx, 0, tz); E.add(hatch, { depth: dR });
 
   /* ---- trees, palms, sky, lamps ---- */

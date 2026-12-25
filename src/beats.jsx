@@ -6,8 +6,9 @@ import { scrollToY } from './smooth.js';
 const Progress = createContext(null);
 export const useBeat = () => useContext(Progress);
 // id names the scene for the camera's script; h is its length in screens; stop is where a link to it lands. A link or a
-// control inside stays reachable by keyboard: tabbing to it brings the page to the point of the scene where it is on stage
-export function Beat({ id, name, h = 2, stop = 0.2, className = '', label, children }) {
+// control inside stays reachable by keyboard: tabbing to it brings the page to the point of the scene where it is on stage.
+// lap is how much of a screen the scene comes in early, while the one before it, whose words have gone, is still leaving
+export function Beat({ id, name, h = 2, lap = 0, stop = 0.2, className = '', label, children }) {
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
   const value = useMemo(() => ({ p: scrollYProgress }), [scrollYProgress]);
@@ -22,7 +23,7 @@ export function Beat({ id, name, h = 2, stop = 0.2, className = '', label, child
     }, 0);
   };
   return (
-    <section ref={ref} data-beat={id} className={`beat ${className}`} style={{ '--h': h }} aria-labelledby={label} onFocus={onFocus}>
+    <section ref={ref} data-beat={id} className={`beat ${className}`} style={{ '--h': h, '--lap': lap }} aria-labelledby={label} onFocus={onFocus}>
       {name && <span className="beat__stop" id={name} style={{ top: `calc((var(--h) - 1) * ${stop} * 100svh)` }} />}
       <div className="beat__stick"><Progress.Provider value={value}>{children}</Progress.Provider></div>
     </section>

@@ -27,7 +27,7 @@ export const PROJECTS = {
   gorantla: {
     name: 'Tamala Gorantla', place: 'Gorantla', status: 'Launching soon',
     towers: ['A', 'B', 'C'], floors: 14, perFloor: 4,
-    mix: { sold: 0, booked: 0.08 },
+    mix: { sold: 0, booked: 0 },   // nothing is booked before the launch
   },
 };
 

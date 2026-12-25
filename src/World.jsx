@@ -67,7 +67,7 @@ export function Loader({ onDone }) {
 }
 
 // without the model: one still for each scene (scripts/pictures.mjs takes them), crossfading as the page moves
-const still = beat => { const i = ORDER.indexOf(stage.key); return { phero: `p${i}`, site: 'p1', plan: 'flat', avail: `night${i}`, sight: `view${i}`, visit: i < 0 ? 'visit' : `night${i}`, doc: 'hero' }[beat] || beat; };
+const still = beat => { const i = ORDER.indexOf(stage.key); return { phero: `p${i}`, site: 'p1', plan: 'flat', avail: `night${i}`, sight: `view${i}`, tour: 'p0', visit: i < 0 ? 'visit' : `night${i}`, doc: 'hero' }[beat] || beat; };
 export function Stills() {
   const off = useStage(s => s.state) === 'none', [at, setAt] = useState('hero');
   useEffect(() => {

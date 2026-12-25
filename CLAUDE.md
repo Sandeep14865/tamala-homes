@@ -7,13 +7,13 @@ A website for a fictional apartment builder in Guntur, Andhra Pradesh: three pro
 
 ## The idea
 
-**One day in Guntur.** The first screen is the company's name as one apartment house by the water at dusk: TAMALA over HOMES, every letter cut into floors and rooms, every room furnished and lived in. Scrolling is one unbroken move of the camera over a live model of the town: over the pool and the muggu, through the opening of the O and out into the morning with the three projects named over the roofs, past each of them, a tower built in four stages, a flat that slides out of its floor and is shown room by room, the garden with a table of who has what, the town at night, the three projects side by side, a visit booked, and back to the name.
+**One day in Guntur.** The first screen is the company's name as one apartment house by the water at dusk: TAMALA over HOMES, every letter cut into floors and rooms, every room furnished and lived in. Scrolling is one unbroken move of the camera over a live model of the town: over the pool and the muggu, through the opening of the O and out into the morning with the three projects named over the roofs, past each of them, the three towers of Gorantla built in four stages (each stage names the project that stands there now), a flat that slides out of its floor and is shown room by room, the garden with a table of who has what, the town at night, the three projects side by side, a visit booked, and back to the name.
 
 It is useful too. The first screen counts the flats available in each size. On a project page every flat is on a small board and on the tower at once: **a lit window is a flat available**, and a taken one is struck through on the board, hatched on the tower, and offers the nearest that can still be bought. From any flat you can step onto its balcony and look out over the town from that floor (`sight.jsx`), and at the two projects still to be finished you choose the floor, the counter and the fittings and see them laid in the model (`finish.jsx`).
 
-The order of a project page: the project, facts, **which flats are available**, the view from your floor, photographs, the site now (Amaravati Road), the plan room by room, finishes (Amaravati Road and Gorantla), getting around, a visit, the other two projects.
+The order of a project page: the project with its four facts (flat types, sizes, handover, flats available), the overview, **getting around**, **which flats are available**, the view from your floor, photographs, the site now (Amaravati Road), the plan room by room, finishes and "See a finished flat first" (Amaravati Road and Gorantla), common questions, a visit, the other two projects. Location comes second and the facts first because that is what buyers ask first (researched Dec 25, 2026).
 
-What the client likes most (Dec 23, 2026), so keep it as it is: the loader, the three projects on the home page, the building going up in four stages, the flat coming out of the tower, the locations scene, the 3D floor plans. What they did not like, so don't bring it back: a plain first screen, and anything that explains the sun.
+What the client likes most (Dec 23, 2026), so keep it as it is: the loader, the three projects on the home page, the building going up in four stages, the flat coming out of the tower, the locations scene, the 3D floor plans. What they did not like, so don't bring it back: a plain first screen, anything that explains the sun, and "We build only in Guntur" (to them it makes no sense as a selling point). They want suggestions section by section.
 
 ## Stack and layout
 
@@ -27,16 +27,16 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 | `src/beats.jsx` | `Beat` (a tall section that holds one screen while the camera moves), `Show` (words on stage from one point to another) |
 | `src/Home.jsx`, `src/Project.jsx`, `src/Legal.jsx` | The pages |
 | `src/components.jsx` | `Wall`, photographs as prints, the visit form, the footer |
-| `src/nav.jsx` | The bar, with a line under the section in view; the phone menu |
+| `src/nav.jsx` | The bar, with a line under the section in view; the phone menu; `Dock`, the bar along the foot of a phone (WhatsApp, Call, Book a visit), which makes way for the visit form |
 | `src/avail.jsx` | The board of flats of a project, tied to the windows of its towers |
 | `src/sight.jsx` | The view from your floor: tower, floor and side; drag to look around; the names of what you see |
 | `src/finish.jsx` | Choose your finishes: `FINISHES` (names are placeholders), and a message with the chosen set |
-| `src/signs.jsx` | `Signs`: names on thin lines that stand over places in the model (the flight, the balcony) |
+| `src/signs.jsx` | `Signs`: names on thin lines that stand over places in the model (the flight, the balcony); a name with no height left steps to the side of its line |
 | `src/town.jsx` | The town at night with its drives: all three projects on the home page, one on a project page |
 | `src/compare.jsx` | The three projects side by side: a square for every flat, and a real table |
 | `src/rooms.jsx`, `src/plan.js` | The flat room by room: the card, the names and measures over the model; what a plan says about a room |
 | `src/lib.jsx`, `src/smooth.js` | `BASE`, `Link`, `navigate`, `srcSet`, `useFocusTrap`; every scroll the site makes (`scrollToY`) |
-| `src/content.js`, `src/data.js` | Page copy; flats, plans, drive times, contacts |
+| `src/content.js`, `src/data.js` | Page copy, the four stages (`STAGES`), the overview table (`details()`), the common questions (`QUESTIONS`); flats, plans, drive times, contacts |
 | `src/world/stage.js` | The director: turns the scroll into one set of values a frame, and colours the page (`--sky`, `data-sky`) |
 | `src/world/sun.js` | The light of every hour: where the sun stands, and the colours of sky, haze and page |
 | `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain); the one plaster shader |
@@ -75,15 +75,17 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 
 ## Adding a section
 
-Two kinds, taking turns. A `Beat` is a window onto the model; its shots go in `scripts.js`, and the first shot after a wall gets `cut: 1`: the scene before it holds until the wall fills the screen, and light and camera change there, unseen. So a `Wall` between two scenes must fill the screen (the CSS sees to it). Which project has which amenity is the fifth value of `AMENITIES` and `ALSO` in `content.js`; the garden table, the comparison and the project facts all read it from there.
+Two kinds, taking turns. A `Beat` is a window onto the model; its shots go in `scripts.js`, and the first shot after a wall gets `cut: 1`: the scene before it holds until the wall fills the screen, and light and camera change there, unseen. So a `Wall` between two scenes must fill the screen (the CSS sees to it). `lap` lets a scene come in early, that share of a screen, while the last one is still leaving: it shortens the scroll, and never stands next to a wall. A `Show` begins at 0.046 or later, or its words ghost over the scene before. Which project has which amenity is the fifth value of `AMENITIES` and `ALSO` in `content.js`; the garden table, the comparison and the project facts all read it from there.
 
 ## Changing what the camera does
 
-A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently. On a tall screen the words take the foot of the page, so `fit: [selector, height, offset]` measures them and stands the subject in what is left above: its height over the screen's width, and how far its middle hangs below the point looked at. It holds for the rest of the scene, and `w` is then only the closest the camera may come. The haze behind the words is made exactly as tall as they are (`--words`). On a wide screen the words stand to the left, and `beside: [left, right]` says how far the subject reaches either side of the point looked at, over the screen's width: it then begins 26 px to the right of the longest line, smaller if there is no room. The big names are measured at the width they have at that shot's hour. Values glide between shots on a curve that never overshoots.
+A shot in `src/scripts.js` says where the camera looks at one point of the scroll: `beat` and `t` (which section, how far through it), `x y z` what it looks at in metres (x east, z south), `yaw`, `pitch`, `w` how many metres fit across the screen, `sx sy` where the subject sits, `hour` (`r2.5` is two and a half hours after sunrise; `n` noon, `s` sunset), and what is on (`build`, `out` for the flat sliding out, `kites`, `birds`, `way` for the drives, `avail` for lit windows). A shot only names what changes. `p: {…}` holds what a tall screen does differently. On a tall screen the words take the foot of the page, so `fit: [selector, height, offset]` measures them and stands the subject in what is left above: its height over the screen's width, and how far its middle hangs below the point looked at. It holds for the rest of the scene, and `w` is then only the closest the camera may come. The haze behind the words is made exactly as tall as they are (`--words`). On a wide screen the words stand to the left, and `beside: [left, right]` says how far the subject reaches either side of the point looked at, over the screen's width: it then begins 26 px to the right of the longest line, smaller if there is no room. The big names are measured at the width they have at that shot's hour. A scene with words across its whole width (the four stages) uses `fit` on a wide screen too; a fourth value names words above the subject that it must stay clear of. Whatever stands at the foot of a phone's screen adds `--foot`, the room the phone bar takes. Values glide between shots on a curve that never overshoots.
 
 The way through the O is told the other way round: `from([camera], [target], fov)` puts the camera at one exact place on every shape of screen. A shot marked `pass` is only flown through, so nobody who asked for less motion is left standing there. The opening is 6.4 m wide (`AT.gate`); close to it the pointer lets go of the camera and what is beside the lens is still drawn (`gate` in `boot.js`).
 
 In the dev server `window.__stage` is the live director; `__stage.direct(() => [shot], __stage.key)` tries a shot at once.
+
+When each floor of Gorantla's towers goes up is told once, in `WHEN` (`places.js`): the model builds by it, and the tag over the middle tower counts by it.
 
 A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLANS` in `data.js` (the format is explained above it). Every shape has a kind (`K` in `mesher.js`): floors, stone counters and metal fittings are laid by the shader from the chosen finish (`FINISH` in `materials.js`), so a new finish is one entry in `FINISHES` and one branch there. While finishes are chosen, walls that stand between the camera and the room sink (`uCutX`, `uCutZ`; the spots are `CHOOSE` in `boot.js`).
 
@@ -98,12 +100,12 @@ A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLA
 - **Enquiries go through WhatsApp:** the visit form and "Ask about 6D on WhatsApp" open a filled-in message; email is only a fallback.
 - **Status is a ring:** full with a tick for ready, part full for under construction, empty for launching soon.
 
-Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings), `before-revamp-4` (the name lying on the ground at sunrise, the sun slider) and `before-revamp-5` (before the balcony view, the finishes and the comparison).
+Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings), `before-revamp-4` (the name lying on the ground at sunrise, the sun slider) `before-revamp-5` (before the balcony view, the finishes and the comparison) and `before-revamp-6` (before the phone bar, location second on project pages, the new four stages and the common questions).
 
 ## How to check a change
 
 1. Run the dev server and look at 1440×900 and at phones as people see them, with the browser's bars taking their share: 390×664, 360×640, 844×390 on its side, and 283×757 (a narrow window). On the home page and on a project page. No building or flat may stand behind words.
-2. No errors in the console.
+2. No errors in the console, and `__stage.state` is `live`: when the model breaks, the stills step in so well that a picture alone does not show it.
 3. Scroll right through, including a fast flick and a jump with End; one still frame doesn't show motion problems. Then again with less motion switched on.
 4. Tab through what you changed.
 5. Before a risky experiment, tag the current commit so going back is one step.

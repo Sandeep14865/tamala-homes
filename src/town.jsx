@@ -51,7 +51,7 @@ export function Town({ page }) {
   return (
     <>
       <Pins sel={sel} to={to} away={map} />
-      <Show from={0.16} to={0.97} className="town wrap">
+      <Show from={0.16} to={0.95} className="town wrap">
         <div className="slab town__card">
           <h2 id={page ? 'location-h' : 'map-h'}>{page ? `Getting around from ${page.short}` : 'Where we build in Guntur'}</h2>
           {!page && <div className="seg" role="tablist" aria-label="Projects" onKeyDown={keys}>{ORDER.map(k => <button key={k} id={`map-tab-${k}`} type="button" role="tab" aria-selected={sel === k} aria-controls="map-panel" tabIndex={sel === k ? 0 : -1} onClick={() => pick(k)}>{PAGES[k].short}</button>)}</div>}

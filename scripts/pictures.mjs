@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { browser } from './chrome.mjs';
 
 const pub = resolve(import.meta.dirname, '../public'), only = process.argv[2], some = process.argv.slice(3), want = name => !some.length || some.includes(name);
-const HOME = [['hero', 0], ['dive', 0.75], ['p0', 0.5], ['p1', 0.5], ['p2', 0.5], ['build', 0.97], ['flat', 0.6], ['life', 0.17], ['town', 0.6], ['visit', 0.4], ['foot', 0.92]], PROJECTS = ['arundelpet', 'amaravati-road', 'gorantla'];
+const HOME = [['hero', 0], ['dive', 0.75], ['p0', 0.5], ['p1', 0.5], ['p2', 0.5], ['build', 0.65], ['flat', 0.6], ['life', 0.17], ['town', 0.6], ['visit', 0.4], ['foot', 0.92]], PROJECTS = ['arundelpet', 'amaravati-road', 'gorantla'];
 async function stills(kind, width, height, scale) {
   const b = await browser(width, height, scale), dir = resolve(pub, 'media/day'); mkdirSync(dir, { recursive: true });
   const save = async (name, png) => { const o = await sharp(png).webp({ quality: 74, effort: 5 }).toFile(resolve(dir, `${name}-${kind}.webp`)); console.log(`media/day/${name}-${kind}.webp  ${Math.round(o.size / 1024)} KB`); };

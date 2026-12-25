@@ -25,7 +25,7 @@ function Page({ children }) {
     const el = /^#[\w-]+$/.test(location.hash) && document.getElementById(location.hash.slice(1));
     if (!el) return;
     let at = null, off = false;
-    const land = () => { if (off || (at !== null && Math.abs(scrollY - at) > 2)) return; scrollToY(el.getBoundingClientRect().top + scrollY, { immediate: true }); at = scrollY; };
+    const land = () => { if (off || (at !== null && Math.abs(scrollY - at) > 2)) return; scrollToY(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0), { immediate: true }); at = scrollY; };
     const t = setTimeout(() => { land(); document.fonts.ready.then(land); }, 160);   // and again once the letters have their real width, unless you have moved on
     return () => { off = true; clearTimeout(t); };
   }, []);

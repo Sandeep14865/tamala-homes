@@ -31,13 +31,13 @@ const TOWN = [
 export const home = tall => {
   const K = back(tall), F = tall ? [56, 56, 56, 56, 56, broad(), broad()] : [36, 42, 46, 42, 34, 36, 36], up = TWICE ? 1.9 : 1;
   return [
-    { beat: 'hero', t: 0, x: NX, y: 14 * K, z: NZ, yaw: 0, pitch: 2.4, w: 150, h: 105 * K, sy: 0, hour: 'r-0.3', r: 105, tilt: 0.1, mist: 0.35, near: 0.9, thick: 900, birds: 1, kites: 1, p: { fov: 56, y: 30, w: 128, h: (128 / wide()) * 0.98, pitch: 2.4, sy: -0.02 } },
+    { beat: 'hero', t: 0, x: NX, y: 14 * K, z: NZ, yaw: 0, pitch: 2.4, w: 150, h: 105 * K, sy: 0, hour: 'r-0.3', r: 105, tilt: 0.1, mist: 0.35, near: 0.9, thick: 900, birds: 1, kites: 1, p: { fov: 56, y: 30, w: 128, h: (128 / wide()) * 0.98, pitch: 2.4, sy: -0.055 } },
     // over the pool and the muggu, through the O, and out over the town in the morning
     { beat: 'hero', t: 1, ...from([GX + 13, 15 * up, tall ? 478 : 446], [GX + 4, GY, 306], F[0]), sy: 0, r: 110 },
     { beat: 'dive', from: 'enter', t: 0.2, ...from([GX + 1, TWICE ? 17 : 8.4, 382], [GX, GY, 268], F[1]), hour: 'r-0.28', r: 120 },
     { beat: 'dive', t: 0, pass: 1, ...from([GX, GY - 0.5, 339], [GX, GY - 0.8, 226], F[2]), hour: 'r-0.2', kites: 0 },
-    { beat: 'dive', t: 0.1, pass: 1, ...from([GX, GY + 0.2, 316], [GX, GY - 1.5, 204], F[3]), hour: 'r1.9', mist: 0.6 },
-    { beat: 'dive', t: 0.26, ...from([GX - 4, GY + 14, 289], [20, 10, 130], F[4]), sy: 0.16, hour: 'r2.75', r: 150, tilt: 0.7, thick: 900, near: 1.1, mist: 0.4 },
+    { beat: 'dive', t: 0.12, pass: 1, ...from([GX, GY + 0.2, 316], [GX, GY - 1.5, 204], F[3]), hour: 'r1.9', mist: 0.6 },
+    { beat: 'dive', t: 0.3, pass: 1, ...from([GX - 4, GY + 14, 289], [20, 10, 130], F[4]), sy: 0.16, hour: 'r2.75', r: 150, tilt: 0.7, thick: 900, near: 1.1, mist: 0.4 },
     // up until the three projects stand in one picture, the nearest at the right, the furthest in the middle, with the sky above them for the words
     { beat: 'dive', t: 0.56, ...(tall ? from([-22, 104, 268], [22, 12, -120], F[5]) : from([-52, 82, 262], [28, 14, -120], F[5])), sy: tall ? 0.16 : 0.2, hour: 'r2.95', thick: 1700, near: 1.2, r: 420, tilt: 0.3, mist: 0.12 },
     { beat: 'dive', t: 0.93, ...(tall ? from([-26, 98, 242], [31, 12, -140], F[6]) : from([-66, 76, 226], [24, 14, -140], F[6])), sy: tall ? 0.16 : 0.2, hour: 'r3.1', birds: 0 },
@@ -47,11 +47,12 @@ export const home = tall => {
     { beat: 'p1', t: 0.88, yaw: -18, pitch: 15, w: 176, beside: [0.225, 0.232], hour: 'n-1', p: { w: 108 } },
     { beat: 'p2', t: 0.14, rest: 0, x: -16, y: 20, z: -706, yaw: -27, pitch: 12, w: 214, sx: 0.2, beside: [0.345, 0.257], hour: 'n-0.5', build: 0, lines: 1, rise: 0, r: 150, p: { w: 138, sx: 0, pitch: 16, fit: ['.side', 0.5, -0.03] } },
     { beat: 'p2', t: 0.9, yaw: -11, pitch: 14, w: 208, beside: [0.33, 0.303], hour: 'n0.1', p: { w: 134 } },
-    { beat: 'build', t: 0.05, build: 0.015, beside: [0.33, 0.303], hour: 'n0.3', p: { fit: ['.side', 0.52, -0.035] } },
-    { beat: 'build', t: 0.28, yaw: -3, build: 0.1, rise: 5, beside: [0.322, 0.318], hour: 'n0.8' },
-    { beat: 'build', t: 0.52, yaw: 9, pitch: 15, build: 0.5, rise: 50, beside: [0.3, 0.332], hour: 'n1.6' },
-    { beat: 'build', t: 0.76, yaw: 20, pitch: 14, build: 0.8, lines: 0, beside: [0.272, 0.336], hour: 'n2.3' },
-    { beat: 'build', t: 0.98, yaw: 24, pitch: 13, w: 204, build: 1, beside: [0.264, 0.343], hour: 's-2.9', p: { w: 130 } },
+    // the towers stand in the middle, between the words above them and the board below, and the camera goes round them as they rise
+    { beat: 'build', t: 0.05, x: -16, y: 20, z: -712, yaw: -20, pitch: 12, w: 190, sx: 0, build: 0.015, hour: 'n0.3', fit: ['.stages', 0.375, -0.077, '.skytext h2'], p: { w: 134, pitch: 14, fit: ['.stages', 0.53, -0.11, '.skytext h2'] } },
+    { beat: 'build', t: 0.28, yaw: -10, build: 0.1, rise: 5, hour: 'n0.8' },
+    { beat: 'build', t: 0.52, yaw: 5, pitch: 14, build: 0.5, rise: 50, hour: 'n1.6' },
+    { beat: 'build', t: 0.76, yaw: 20, pitch: 14, build: 0.8, lines: 0, hour: 'n2.3' },
+    { beat: 'build', t: 0.98, yaw: 28, pitch: 13, build: 1, hour: 's-2.9' },
     { beat: 'flat', t: 0.04, x: -70, y: 24, z: -712, yaw: -20, pitch: 22, w: 92, sx: 0.12, out: 0, hour: 's-2.8', r: 60, p: { w: 60, sx: 0, sy: -0.12 } },
     { beat: 'flat', t: 0.22, x: -84, y: 25, z: -710, yaw: -18, pitch: 38, w: 50, sx: 0.17, out: 0.55, hour: 's-2.7', r: 34, tilt: 0.3, p: { w: 34, sx: 0 } },
     { beat: 'flat', t: 0.4, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 29.6, sx: 0.165, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, hour: 's-2.6', p: { w: 16.8, sx: -0.008, pitch: 68, yaw: 0, fit: ['.tool', 0.63, -0.062] } },
@@ -73,8 +74,8 @@ export const home = tall => {
   ];
 };
 
-// a project's own page: its towers at an hour that suits them, then the same towers after dark with the available flats lit,
-// the flat with its rooms, and the name at night
+// a project's own page: its towers at an hour that suits them, the town it stands in, the same towers after dark with the available
+// flats lit, the flat with its rooms, a finished tower to walk through first, and the name at night
 const HERO = {
   arundelpet: { a: { x: 62, y: 15, z: 34, yaw: -40, pitch: 9, w: 108, beside: [0.162, 0.16], hour: 'r1.5', r: 90 }, b: { yaw: -26, pitch: 13, w: 98, beside: [0.17, 0.182], hour: 'r2.2' }, night: { x: 62, y: 15, z: 34, w: 92, r: 80 }, tall: [57, 52, 60], hero: [0.8, 0.03], fit: [0.62, -0.025], visit: { yaw: [16, 4], avail: 0, w: 84 } },
   'amaravati-road': { a: { x: 66, y: 23, z: -334, yaw: -44, pitch: 8, w: 168, beside: [0.226, 0.192], hour: 'n-1.6', r: 120, rest: 1 }, b: { yaw: -28, pitch: 12, w: 154, beside: [0.26, 0.247], hour: 'n-0.6' }, night: { x: 66, y: 22, z: -334, w: 138, r: 110 }, tall: [104, 95, 92], hero: [0.63, 0.04], fit: [0.55, 0], visit: { yaw: [-31, -20], avail: 0.75, w: 150 } },
@@ -85,8 +86,10 @@ export const project = key => tall => {
   return [
     { beat: 'phero', t: 0, ...H.a, sx: 0.17, sy: 0.02, tilt: 0.7, thick: 620, near: 1, kites: key === 'gorantla' ? 1 : 0, p: { w: H.tall[0], sx: 0, pitch: H.a.pitch + 3, fit: ['.side', ...H.hero] } },
     { beat: 'phero', t: 1, ...H.b, p: { w: H.tall[1], pitch: H.b.pitch + 3 } },
-    // the towers after dark: a lit window is a flat still available
-    { beat: 'avail', t: 0, cut: 1, ...H.night, yaw: -34, pitch: 7, kites: 0, build: 1, lines: 0, hour: 's0.5', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
+    // where it is: the whole town as it gets dark, and the ways through it from here
+    { ...TOWN[0], cut: 1, t: 0.05, build: 1, lines: 0 }, { ...TOWN[1], hour: 's0.42' }, { ...TOWN[2], hour: 's0.5' },
+    // down to the towers after dark: a lit window is a flat still available
+    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, h: 0, fov: 32, way: 0, thick: 620, near: 1, hour: 's0.5', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
     { beat: 'avail', t: 1, yaw: -26, hour: 's0.56', p: { yaw: -26 } },
     // round the tower and onto the balcony of the picked flat (boot.js does the flying: sight is how far along it is)
     { beat: 'sight', t: 0, sight: 1, avail: 0, rest: 0, hour: 's0.36', sx: 0.17, sy: 0, r: 150, p: { sx: 0, fit: ['.tool--sight', 0.1, 0] } },
@@ -96,11 +99,13 @@ export const project = key => tall => {
       { beat: 'site', t: 1, yaw: -4, hour: 'n1.6' }] : []),
     { beat: 'plan', t: 0, cut: 1, sight: 0, orbit: 0, rest: 0, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, fov: 32, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, build: 1, lines: 0, kites: 0, hour: 's-2.2', p: { w: 16.8, sx: -0.008, pitch: 68, yaw: 0, fit: ['.tool', 0.63, -0.062] } },
     { beat: 'plan', t: 1, hour: 's-2' },
-    ...(key === 'arundelpet' ? [] : [{ beat: 'finish', t: 0, fin: 1, p: { fit: ['.tool--finish', 0.6, 0] } }, { beat: 'finish', t: 0.9, hour: 's-1.8' }]),
-    // back into the tower, and up over the town as it gets dark: the way from here to the places people go
-    { ...TOWN[0], t: 0.05, study: 0, fin: 0, out: 0, build: 1, lines: 0 }, TOWN[1], TOWN[2],
+    ...(key === 'arundelpet' ? [] : [{ beat: 'finish', t: 0, fin: 1, p: { fit: ['.tool--finish', 0.6, 0] } }, { beat: 'finish', t: 0.9, hour: 's-1.8' },
+      // back into the tower, up over the town and down to the one that is finished, still in daylight
+      { beat: 'tour', from: 'enter', t: 0.32, pass: 1, x: -16, y: 0, z: -330, yaw: -24, pitch: 40, w: 640, fov: 32, sx: 0, sy: 0, study: 0, fin: 0, out: 0, r: 420, tilt: 0.5, thick: 900, near: 0.9, hour: 's-1.7', p: { w: 430, sx: 0, sy: 0, yaw: -24, pitch: 44, fit: null } },
+      { beat: 'tour', t: 0.1, x: 62, y: 15, z: 34, yaw: -38, pitch: 12, w: 112, sx: 0.17, sy: 0.01, beside: [0.157, 0.157], r: 90, tilt: 0.7, thick: 620, near: 1, hour: 's-1.6', p: { w: 62, sx: 0, pitch: 15, yaw: -38, fit: ['.side', 0.72, 0.035] } },
+      { beat: 'tour', t: 1, yaw: -20, pitch: 15, w: 118, hour: 's-1.4', p: { w: 66, yaw: -20 } }]),
     // the same project later in the evening
-    { beat: 'visit', t: 0.1, x: V.x ?? H.night.x, y: V.y ?? H.night.y, z: H.night.z, yaw: V.yaw[0], pitch: 7, w: V.w, h: 0, fov: 32, sx: 0.2, sy: 0, way: 0, avail: V.avail, orbit: 0, r: V.r || H.night.r, thick: 620, near: 1, tilt: 0.6, hour: 's1.5', p: { w: V.w * 0.66, sx: 0, sy: -0.17, pitch: 9, yaw: V.yaw[0] } },
+    { beat: 'visit', t: 0.1, cut: 1, study: 0, fin: 0, out: 0, build: 1, lines: 0, kites: 0, x: V.x ?? H.night.x, y: V.y ?? H.night.y, z: H.night.z, yaw: V.yaw[0], pitch: 7, w: V.w, h: 0, fov: 32, sx: 0.2, sy: 0, way: 0, avail: V.avail, orbit: 0, r: V.r || H.night.r, thick: 620, near: 1, tilt: 0.6, hour: 's1.5', p: { w: V.w * 0.66, sx: 0, sy: -0.17, pitch: 9, yaw: V.yaw[0] } },
     { beat: 'visit', t: 1, yaw: V.yaw[1], hour: 's2', p: { yaw: V.yaw[1] } },
     { ...foot[0], t: 0.4, cut: 1, rest: 0, avail: 0 }, foot[1],
   ];

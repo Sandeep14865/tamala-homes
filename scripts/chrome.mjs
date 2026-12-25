@@ -32,7 +32,7 @@ export async function browser(width, height, scale = 1) {
     async page(path, hide) {
       await send('Page.navigate', { url: `${SITE}${path}?tier=high` });
       for (let i = 0; ; i++) { await wait(200); if (i > 150) throw new Error(`${path}: the model did not start`); if (await run(`(() => { const e = window.__stage && __stage.engine; if (!e || !__stage.opened) return false; e.skip(); return !document.querySelector('.loader') && e.settled(); })()`)) break; }
-      await run(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${hide} { visibility: hidden !important; }`)}; document.head.append(s); })()`); await settle(1200);
+      await run(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${hide}, :is(${hide}) * { visibility: hidden !important; }`)}; document.head.append(s); })()`); await settle(1200);
     },
     // go to a scene (how far through it) and take the picture once everything has settled
     async shot(beat, t) {

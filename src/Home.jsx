@@ -1,7 +1,7 @@
 // The home page is one day in Guntur: the name as a house full of people, a flight through its O into the morning, three
 // projects, a tower built by noon, a flat opened in the afternoon, the garden, the whole town at night, the three projects side by side, a visit booked.
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion, useTransform } from 'framer-motion';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link, Arrow, EASE, useReady, tick } from './lib.jsx';
 import { Nav } from './nav.jsx';
 import { Beat, Show, Mist, useBeat, useStep } from './beats.jsx';
@@ -10,8 +10,9 @@ import { Town } from './town.jsx';
 import { Compare } from './compare.jsx';
 import { scrollToY } from './smooth.js';
 import { RoomTool, Rooms } from './rooms.jsx';
-import { stage, direct } from './world/stage.js';
-import { HOME } from './world/places.js';
+import { useStage } from './World.jsx';
+import { stage, direct, slid } from './world/stage.js';
+import { HOME, GOR, GF, WHEN, FH, STILT } from './world/places.js';
 import { Signs } from './signs.jsx';
 import { home } from './scripts.js';
 import { UNIT_TYPES, flatsFor } from './data.js';
@@ -44,7 +45,7 @@ function Hero() {
   const wait = calm || stage.state === 'none' ? 0 : first ? 2.1 : 1.2;
   const show = d => ({ initial: { opacity: 0, y: 26 }, animate: ready ? { opacity: 1, y: 0 } : {}, transition: { duration: 1, ease: EASE, delay: d } });
   return (
-    <Beat id="hero" h={1.6} className="beat--hero" label="hero-h">
+    <Beat id="hero" h={1.55} className="beat--hero" label="hero-h">
       <Show from={0} to={0.4} className="hero wrap">
         <div className="hero__say">
           <motion.h1 id="hero-h" {...show(wait)}><span className="sr-only">Tamala Homes: </span>2 and 3 BHK apartments in Guntur</motion.h1>
@@ -61,20 +62,19 @@ const LIFTS = [[34, 100, 166], [22, 72, 122]], count = n => `${n} ${n === 1 ? 'f
 function Dive() {
   const signs = useMemo(() => ORDER.map((k, i) => ({ id: k, at: HOME[k], first: 3 - i, lean: [0.1, 0.24, -0.26][i], to: `/projects/${k}`, body: <><b>{PAGES[k].short}</b><span><i>{PAGES[k].status}, </i><em>{count(LEFT[k][2] + LEFT[k][3])}</em></span></> })), []);
   return (
-    <Beat id="dive" h={2.4} className="beat--dive" label="promise-h">
-      <Show from={0.16} to={0.4} className="skytext"><h2 id="promise-h">We build only in Guntur</h2></Show>
-      <Show from={0.5} to={0.93} className="skytext skytext--three"><h2>Three projects. {['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>
+    <Beat id="dive" h={2.1} className="beat--dive" label="three-h">
+      <Show from={0.44} to={0.94} className="skytext skytext--three"><h2 id="three-h">Three projects. {['One ready,', 'one rising,', 'one about to open.'].map(s => <span key={s}>{s} </span>)}</h2></Show>
       <Flight signs={signs} />
     </Beat>
   );
 }
-function Flight({ signs }) { const { p } = useBeat(); return <Signs items={signs} beat="dive" whole="0.5 0.95" lifts={LIFTS} under=".skytext--three h2" className="signs--go" on={() => { const v = p.get(); return v > 0.52 ? Math.min(1, Math.max(0, (0.975 - v) * 25)) : 0; }} />; }
+function Flight({ signs }) { const { p } = useBeat(); return <Signs items={signs} beat="dive" whole="0.45 0.95" lifts={LIFTS} under=".skytext--three h2" className="signs--go" on={() => { const v = p.get(); return v > 0.47 ? Math.min(1, Math.max(0, (0.975 - v) * 25)) : 0; }} />; }
 
 /* ---------- morning: the three projects ---------- */
 function ProjectScene({ k, i }) {
   const p = PAGES[k], fact = n => (p.facts.find(f => f[0] === n) || [, ''])[1];
   return (
-    <Beat id={`p${i}`} name={i ? `project-${k}` : 'projects'} h={2.1} stop={0.22} className="beat--side" label={`p-${k}`}>
+    <Beat id={`p${i}`} name={i ? `project-${k}` : 'projects'} h={1.9} lap={0.4} stop={0.22} className="beat--side" label={`p-${k}`}>
       <Mist from={0.07} />
       <Show from={0.08} to={0.92} className="side wrap">
         <p className={`state state--${i}`}>{p.status}</p>
@@ -90,36 +90,56 @@ function ProjectScene({ k, i }) {
   );
 }
 
-/* ---------- noon: a tower goes up ---------- */
-function Steps() {
-  const i = useStep(4, 0.06, 0.96), { p } = useBeat(), grow = useTransform(() => Math.min(1, Math.max(0, (p.get() - 0.04) / 0.94)));
+/* ---------- noon: three towers go up in four stages, over a board that says what happens in each and which project is there now ---------- */
+const TURN = [0.17, 0.42, 0.65, 0.9];   // where in the scene each stage is best seen
+// what the middle tower is at, said on top of it: the tag rides up on the floors as they are laid
+const [RX, RZ] = GOR[1], ROOF = STILT + GF * FH, due = WHEN(1), upTo = (part, b) => { let n = 0; while (n < GF && b > due(part, n + 1) + 0.024) n++; return n; };
+function Riser({ step }) {
+  const live = useStage(s => s.state) === 'live', tag = useRef(null), now = useRef(step); now.current = step;
+  useEffect(() => { if (!live) return; let y = ROOF, last = 0, said = '';
+    return stage.engine.label(() => {
+      const el = tag.current, away = slid('build'); if (!el || !stage.view || Math.abs(away) > innerHeight) return;
+      const b = stage.view.build, i = now.current, laid = upTo('slab', b), n = i === 2 ? Math.max(1, upTo('glass', b)) : laid;
+      const say = i === 0 ? 'The plan is approved' : i === 3 ? 'Ready for the keys' : n ? `${i === 1 ? 'Floor' : 'Finishing floor'} ${n} of ${GF}` : 'Ground floor';
+      if (say !== said) { said = say; el.firstChild.textContent = say; }
+      const t = performance.now(), to = i ? STILT + laid * FH : ROOF; y += (to - y) * (stage.calm || t - last > 400 ? 1 : 1 - Math.exp(-(t - last) / 130)); last = t;
+      const q = stage.engine.where([RX, y + 1.6, RZ]); if (q) el.style.transform = `translate(${q[0].toFixed(1)}px, ${(q[1] - away).toFixed(1)}px)`;
+    });
+  }, [live]);
+  return <Show from={0.05} to={0.94} rise={0} className="riser" aria-hidden="true"><span className="riser__tag" ref={tag}><b /></span></Show>;
+}
+function Stages() {
+  const i = useStep(4, 0.06, 0.96), box = useRef(null);
+  const go = n => { tick(); const r = box.current.closest('.beat').getBoundingClientRect(); scrollToY(r.top + scrollY + (r.height - innerHeight) * TURN[n]); };
   return (
     <>
-    <Show from={0.07} to={0.94} rise={0} className="stageprint" aria-hidden="true"><AnimatePresence>{STAGES.map((s, n) => n === i && (
-      <motion.div key={s[2]} initial={{ opacity: 0, y: 70, rotate: 7 }} animate={{ opacity: 1, y: 0, rotate: 0 }} exit={{ opacity: 0, y: -26, rotate: -3 }} transition={{ duration: 0.7, ease: EASE }}><Photo src={s[2]} alt="" sizes="(max-width: 860px) 34vw, 260px" tilt={[2.6, -2, 2.2, -2.8][n]} /></motion.div>))}</AnimatePresence></Show>
-    <Show from={0.02} to={0.955} className="side wrap build">
-      <h2 id="build-h">Four stages from booking to keys</h2>
-      <div className="steps">
-        <span className="steps__line" aria-hidden="true"><motion.i style={{ scaleY: grow }} /></span>
-        <ol>{STAGES.map((s, n) => (
-          <li key={s[0]} className={n === i ? 'is-on' : n < i ? 'is-done' : undefined}>
-            <h3>{s[0]}</h3>
-            <div className="steps__more"><p>{s[1]}</p></div>
-          </li>
-        ))}</ol>
-      </div>
-    </Show>
+      <Show from={0.046} to={0.954} className="skytext skytext--build"><h2 id="build-h">From approved plans to your keys</h2></Show>
+      <Riser step={i} />
+      <Show from={0.046} to={0.954} rise={70} className="stages">
+        <div className="slab stages__in" ref={box}>
+          <i className="stages__on" style={{ '--i': i }} aria-hidden="true" />
+          <ol>{STAGES.map(([title, text, , , short, [k, here, fact, to]], n) => (
+            <li key={title} className={n === i ? 'is-on' : undefined}>
+              <h3><button type="button" aria-current={n === i ? 'step' : undefined} onClick={() => go(n)}><span className="stages__long">{title}</span><span className="stages__short">{short}</span></button></h3>
+              <div className="stages__say">
+                <p className="stages__title">{title}</p>
+                <p>{text}</p>
+                <Link className="stages__now" to={to}><span className={`state state--${ORDER.indexOf(k)}`} aria-hidden="true" /><span><b>{here}</b><span>{fact}</span></span><Arrow /></Link>
+              </div>
+            </li>))}</ol>
+        </div>
+      </Show>
     </>
   );
 }
-const Build = () => <Beat id="build" name="build" h={3.6} stop={0.08} className="beat--side" label="build-h"><Mist /><Steps /></Beat>;
+const Build = () => <Beat id="build" name="build" h={3.4} lap={0.4} stop={0.1} className="beat--build" label="build-h"><Stages /></Beat>;
 
 /* ---------- a flat slides out of the tower, and can be looked at room by room ---------- */
 function Flat() {
   return (
-    <Beat id="flat" name="flats" h={3.4} stop={0.46} className="beat--side beat--flat" label="flat-h">
+    <Beat id="flat" name="flats" h={3} lap={0.4} stop={0.46} className="beat--side beat--flat" label="flat-h">
       <Mist to={0.26} />
-      <Show from={0.03} to={0.27} className="side wrap"><h2 className="lift">One flat, taken out of the tower</h2></Show>
+      <Show from={0.046} to={0.27} className="side wrap"><h2 className="lift">One flat, taken out of the tower</h2></Show>
       <Rooms beat="flat" />
       <Show from={0.4} to={0.88} rise={30} className="tool"><RoomTool id="flat-h" /></Show>
     </Beat>
@@ -151,7 +171,7 @@ function Shared() {
     </>
   );
 }
-const Life = () => <Beat id="life" name="amenities" h={3.3} stop={0.15} className="beat--side beat--life" label="life-h"><Shared /></Beat>;
+const Life = () => <Beat id="life" name="amenities" h={2.3} lap={0.4} stop={0.15} className="beat--side beat--life" label="life-h"><Shared /></Beat>;
 
 export default function Home() {
   useLayoutEffect(() => { document.title = 'Tamala Homes: 2 and 3 BHK apartments in Guntur'; direct(home, 'home'); }, []);
@@ -165,7 +185,7 @@ export default function Home() {
         <Build />
         <Flat />
         <Life />
-        <Beat id="town" name="map" h={2.5} stop={0.34} className="beat--town" label="map-h"><Town /></Beat>
+        <Beat id="town" name="map" h={2.1} lap={0.4} stop={0.34} className="beat--town" label="map-h"><Town /></Beat>
         <Compare />
         <Visit heading="Site visits, seven days a week" lead="Tell us the project and a day. We call to confirm a time and send a car from the office in Brodipet." />
       </main>

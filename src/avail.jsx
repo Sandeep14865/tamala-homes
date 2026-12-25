@@ -53,11 +53,11 @@ export function Availability({ page, onPick }) {
       <div className="grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} />
       <span className={`flattag flattag--${f.status}`} ref={tag} aria-hidden="true"><b>{code} {STATUS[f.status].label.toLowerCase()}</b></span>
       {live && <button type="button" className={`avail__far${near ? ' is-on' : ''}`} tabIndex={near ? 0 : -1} aria-hidden={!near} onClick={() => setNear(false)}>{many ? 'See all the towers' : 'See the whole tower'}</button>}
-      <div className="tool tool--avail"><div className="slab avail">
-        <h2 id="availability-h"><span className="num">{n}</span> of <span className="num">{flats.length}</span> flats {n === 1 ? 'is' : 'are'} available</h2>
+      <div className="tool tool--avail"><div className={`slab avail${many ? ' avail--many' : ''}`}>
+        <h2 id="availability-h">{n === flats.length ? <>All <span className="num">{n}</span> flats are available</> : <><span className="num">{n}</span> of <span className="num">{flats.length}</span> flats {n === 1 ? 'is' : 'are'} available</>}</h2>
         <div className="avail__row">
           <div className="seg" role="group" aria-label="Flat type">{[0, 2, 3].map(b => <button key={b} type="button" aria-pressed={filter === b} onClick={() => only(b)}>{b ? <>{b} BHK<span className="num">{left(b)}<span className="sr-only"> available</span></span></> : 'All'}</button>)}</div>
-          {many && <div className="seg avail__towers" role="group" aria-label="Tower">{proj.towers.map(t => <button key={t} type="button" aria-pressed={f.tower === t} onClick={() => { if (t !== f.tower) show(like(f, 1, t)[0] || byId.get(`${t}-${code}`)[0]); }}>Tower {t}</button>)}</div>}
+          {many && <div className="seg avail__towers" role="group" aria-label="Tower">{proj.towers.map(t => <button key={t} type="button" aria-label={`Tower ${t}`} aria-pressed={f.tower === t} onClick={() => { if (t !== f.tower) show(like(f, 1, t)[0] || byId.get(`${t}-${code}`)[0]); }}><span className="avail__word">Tower&nbsp;</span>{t}</button>)}</div>}
         </div>
         <div className="board" role="grid" aria-label={`Every flat ${many ? `in Tower ${f.tower}` : 'in the tower'}, by floor`} ref={board} style={{ '--n': proj.floors }} onKeyDown={keys} onPointerMove={slide}>
           {UNITS.map((u, r) => (
@@ -68,7 +68,7 @@ export function Availability({ page, onPick }) {
           ))}
           <div className="board__row board__floors" aria-hidden="true"><span />{floors.map(k => <span key={k} className="num">{k}</span>)}</div>
         </div>
-        <p className="legend" aria-hidden="true">{Object.entries(STATUS).map(([k, s]) => <span key={k}><i className={`cell cell--${k}`} />{s.label}</span>)}<span className="legend__axis">Floors 1 to {proj.floors}</span></p>
+        <p className="legend" aria-hidden="true">{Object.entries(STATUS).filter(([k]) => flats.some(x => x.status === k)).map(([k, s]) => <span key={k}><i className={`cell cell--${k}`} />{s.label}</span>)}<span className="legend__axis">Floors 1 to {proj.floors}</span></p>
         <div className="flat" aria-live="polite">
           <div className="flat__head"><h3>{name}</h3><b className={`chip chip--${f.status}`}>{STATUS[f.status].label}</b></div>
           <p>{f.bhk} BHK, {area(f)} sq ft, {f.facing.toLowerCase()} facing. <a className="link" href="#view">See its view</a></p>
