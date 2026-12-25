@@ -1,6 +1,6 @@
 // One plaster shader for the whole model: walls, roofs, ground, glass, leaves, water. Light is the sun with soft shadows,
 // the sky, the horizon and what bounces off the ground; haze takes the page's own colour, so model and page meet.
-import { ShaderMaterial, Vector2, Vector3, Vector4, Matrix4, DoubleSide, FrontSide, CustomBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor, ZeroFactor, OneFactor, AddEquation } from 'three';
+import { ShaderMaterial, RawShaderMaterial, GLSL3, Vector2, Vector3, Vector4, Matrix4, DoubleSide, FrontSide, CustomBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor, ZeroFactor, OneFactor, AddEquation } from 'three';
 
 // shared by every material: set once a frame
 export const U = {
@@ -32,77 +32,89 @@ void piece(int k, vec2 p, out vec2 c, out vec2 s, out float id) {
   s = k == 0 ? vec2(2.1, .31) : k == 1 ? vec2(1.) : vec2(2., 1.); vec2 q = p / (2. * s); float row = floor(q.y); q.x += k == 0 ? fract(row * .377) : k == 2 ? .5 * mod(row, 2.) : 0.;
   vec2 i = floor(q); c = (i + .5) * 2. * s; c.x -= (k == 0 ? fract(row * .377) : k == 2 ? .5 * mod(row, 2.) : 0.) * 2. * s.x; id = h12(i + float(k) * 31.7);
 }
-// a vein in stone: thin, ragged, and gone again before it gets far
-float vein(vec2 t, float w) { vec2 j = vec2(vnoise(t * 1.3 + 5.), vnoise(t * 1.3 + 17.)) * 1.7 + vec2(vnoise(t * 5.), vnoise(t * 5. + 9.)) * .3 + vec2(vnoise(t * 17.), vnoise(t * 17. + 3.)) * .07; return smoothstep(w, 0., abs(vnoise(t * .8 + j) - .5)) * smoothstep(.36, .74, vnoise(t * 1.15 + 31.)); }
+// a vein in stone: thin, ragged, and gone again before it gets far. x: how far off it runs, y: whether it is there at all; cut draws it as wide as asked
+float cut(vec2 v, float w) { return smoothstep(w, 0., v.x) * v.y; }
+vec2 vein(vec2 t) { vec2 j = vec2(vnoise(t * 1.3 + 5.), vnoise(t * 1.3 + 17.)) * 1.7 + vec2(vnoise(t * 5.), vnoise(t * 5. + 9.)) * .3 + vec2(vnoise(t * 17.), vnoise(t * 17. + 3.)) * .07; return vec2(abs(vnoise(t * .8 + j) - .5), smoothstep(.36, .74, vnoise(t * 1.15 + 31.))); }
 vec3 laid(int k, vec2 p, vec2 c, vec2 s, float id, vec2 fw, out float shine) {
   vec2 q = abs(p - c), e = s - q; float w = k == 0 ? .012 : .017, far = smoothstep(.5, .1, max(fw.x, fw.y)), line = 1. - smoothstep(w, w + max(fw.x, .004), e.x); line = max(line, 1. - smoothstep(w, w + max(fw.y, .004), e.y)); vec3 a;
+  vec2 t = p * (k == 1 ? vec2(.9) : vec2(.5, 1.5)) + id * 40., v = vec2(1., 0.); if (k > 0) v = vein(k == 1 ? t : t * 1.3);
   if (k == 0) { float g = vnoise(vec2(p.x * .8 + id * 60., p.y * 21.)) * .55 + vnoise(vec2(p.x * 2.6 + id * 11., p.y * 62.)) * .45, r = vnoise(vec2(p.x * .55 + id * 90., p.y * 5.)); a = mix(vec3(.50, .315, .16), vec3(.72, .50, .285), id * .62 + r * .38) * (1. + (.34 * (g - .5)) * far); a = mix(a, vec3(.2, .12, .06), line * .62); shine = .5; }
-  else if (k == 1) { vec2 t = p * .9 + id * 40.; a = vec3(.80, .745, .645) * (.955 + .07 * id) * (1. - .13 * vein(t, .05) - .07 * vnoise(t * 2.2 + vnoise(t * 5.)) - .03 * vnoise(p * 30.)); a = mix(a, vec3(.5, .46, .39), line * .8); shine = .16; }
-  else { vec2 t = p * vec2(.5, 1.5) + id * 40.; float m = vnoise(t * 1.6 + 1.4 * vnoise(t * 1.1)) * .5 + vnoise(t * vec2(4., 7.)) * .3 + vnoise(p * 26. + id * 9.) * .2; a = mix(vec3(.135, .148, .152), vec3(.30, .315, .315), .28 * id + .62 * m) * (1. + .22 * (vnoise(p * vec2(9., 34.) + id * 7.) - .5) * far) + vec3(.07) * vein(t * 1.3, .03) * far; a = mix(a, vec3(.07), line * .7); shine = .4; }
+  else if (k == 1) { a = vec3(.80, .745, .645) * (.955 + .07 * id) * (1. - .13 * cut(v, .05) - .07 * vnoise(t * 2.2 + vnoise(t * 5.)) - .03 * vnoise(p * 30.)); a = mix(a, vec3(.5, .46, .39), line * .8); shine = .16; }
+  else { float m = vnoise(t * 1.6 + 1.4 * vnoise(t * 1.1)) * .5 + vnoise(t * vec2(4., 7.)) * .3 + vnoise(p * 26. + id * 9.) * .2; a = mix(vec3(.135, .148, .152), vec3(.30, .315, .315), .28 * id + .62 * m) * (1. + .22 * (vnoise(p * vec2(9., 34.) + id * 7.) - .5) * far) + vec3(.07) * cut(v, .03) * far; a = mix(a, vec3(.07), line * .7); shine = .4; }
   return a;
 }
 // three stones for the counter: black granite with silver in it, white quartz with a grey vein, brown granite
 vec3 stone(int k, vec3 P) {
   vec2 q = P.xz + P.y * vec2(.71, .53);
   if (k == 0) { float f = smoothstep(.74, .86, vnoise(q * 210.)), g = smoothstep(.8, .92, vnoise(q * 90. + 7.)); return vec3(.012, .013, .014) + vec3(.2, .21, .22) * f * .55 + vec3(.32, .33, .35) * g * .5 + .008 * vnoise(q * 30.); }
-  if (k == 1) { vec2 t = q * 2.4; return vec3(.81, .80, .775) - vec3(.30, .29, .27) * (vein(t, .1) * .35 + vein(t, .028)) - vec3(.17) * vein(t * 2.2 + 8., .035) - .05 * vnoise(t * 1.4 + 2.) - .025 * vnoise(q * 160.); }
+  if (k == 1) { vec2 t = q * 2.4, v = vein(t); return vec3(.81, .80, .775) - vec3(.30, .29, .27) * (cut(v, .1) * .35 + cut(v, .028)) - vec3(.17) * cut(vein(t * 2.2 + 8.), .035) - .05 * vnoise(t * 1.4 + 2.) - .025 * vnoise(q * 160.); }
   float a = vnoise(q * 74. + 1.6 * vnoise(q * 31.)), b = vnoise(q * 150. + 4.), c = vnoise(q * 260.); return mix(vec3(.020, .013, .011), vec3(.165, .070, .042), smoothstep(.44, .7, a)) * (.65 + .7 * b) + vec3(.17, .12, .10) * smoothstep(.78, .92, c) * .5;
 }
 // three metals: chrome, brass, matt black (a is how matt)
 vec4 metal(int k) { return k == 0 ? vec4(.80, .82, .84, 0.) : k == 1 ? vec4(.86, .55, .17, 0.) : vec4(.022, .023, .024, 1.); }
 `;
+// Everything outdoors is drawn by one program: walls, trees, cars, people, the tower that goes up. And everything in the furnished flat and on the
+// balcony by another. three.js would make one for every way a shape can stand (once or in many places, tinted, swaying, seen from both sides), and
+// each of them keeps a first visitor waiting a fifth of a second.
+// Raw materials it leaves alone, so what differs is told by numbers here: a list a shape does not have reads as the value in ALONE
+const RAW = 'precision highp float; precision highp int; precision highp sampler2D;\n', ALONE = { aStep: [-1, 0], aTint: [1, 1, 1, 2] };
+const RAW_VERT = `${RAW}#define varying out
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+layout(location = 0) in vec3 position; layout(location = 1) in vec3 normal; layout(location = 2) in vec4 aCol; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aMat;
+layout(location = 5) in vec2 aStep; layout(location = 6) in vec4 aTint; layout(location = 7) in mat4 instanceMatrix;
+`;
+const RAW_FRAG = `${RAW}#define varying in
+#define texture2D texture
+#define gl_FragColor colour
+layout(location = 0) out highp vec4 colour; uniform vec3 cameraPosition;
+`;
 const VERT = /* glsl */`
+#ifdef CITY
+uniform float uBuild; uniform vec4 uStand; uniform vec2 uOut;
+#endif
+#if defined(CITY) || defined(INDOOR)
+uniform float uLeaf, uTime, uWind;
+#else
 attribute vec4 aCol; attribute vec2 aUv; attribute vec4 aMat;
-#ifdef STEP
-attribute vec2 aStep; uniform float uBuild; varying float vS;
-#endif
-#ifdef SWAY
-uniform float uTime, uWind;
-#endif
-#ifdef TINT
-attribute vec4 aTint;
-#endif
-#if defined(CITY) && !defined(TINT) && !defined(LEAF)
-#define STANDS
-uniform vec4 uStand; uniform vec2 uOut;
 #endif
 ${VARY}
 void main() {
   vec3 p = position; vC = aCol; vUv2 = aUv; vM = aMat;
-  #ifdef STEP
-    // each part comes up (or down) into place at its own moment
-    float s = smoothstep(aStep.x, aStep.x + .05, uBuild);
-    vS = uBuild - aStep.x;
-    p.y += (1. - s) * (1. - s) * aStep.y;
-  #endif
-  vec4 w = vec4(p, 1.);
   vec3 n = normal;
-  #ifdef USE_INSTANCING
-    w = instanceMatrix * w; n = mat3(instanceMatrix) * n;
+  #ifdef CITY
+    // each part comes up (or down) into place at its own moment
+    float s = smoothstep(aStep.x, aStep.x + .05, uBuild); p.y += (1. - s) * (1. - s) * aStep.y; vec4 w = vec4(p, 1.);
+    // one of many: its own place (a list that is not there reads 0 0 0 1), its own colour and number
+    if (instanceMatrix[0].w < .5) { w = instanceMatrix * w; n = mat3(instanceMatrix) * n; }
+    bool one = aTint.a < 1.5; if (one) { vC.rgb *= aTint.rgb; vM.y = aTint.a * 255.; }
+  #else
+    vec4 w = vec4(p, 1.);
   #endif
   w = modelMatrix * w; n = mat3(modelMatrix) * n;
-  #ifdef STANDS
+  #ifdef CITY
     // the tower's own balcony is a few boxes: it draws back into the wall and leaves its place to the furnished one (balcony.js)
-    if (uStand.w > .5) { vec3 r = w.xyz - uStand.xyz; float o = dot(r.xz, uOut), l = abs(r.x * uOut.y - r.z * uOut.x); if (o > .02 && o < 2.1 && l < 3.3 && r.y > -.3 && r.y < 2.7) w.xz -= uOut * 4.; }
+    if (uStand.w > .5 && !one && uLeaf < .5) { vec3 r = w.xyz - uStand.xyz; float o = dot(r.xz, uOut), l = abs(r.x * uOut.y - r.z * uOut.x); if (o > .02 && o < 2.1 && l < 3.3 && r.y > -.3 && r.y < 2.7) w.xz -= uOut * 4.; }
   #endif
-  #ifdef SWAY
-    float k = max(0., position.y - .5) * .02 * uWind;
-    w.xz += k * vec2(sin(uTime * 1.3 + w.x * .11 + w.z * .07), cos(uTime * 1.1 + w.z * .13));
-  #endif
-  #ifdef TINT
-    vC.rgb *= aTint.rgb; vM.y = aTint.a * 255.;
+  #if defined(CITY) || defined(INDOOR)
+    // leaves move in the wind
+    if (uLeaf > .5) { float k = max(0., position.y - .5) * .02 * uWind; w.xz += k * vec2(sin(uTime * 1.3 + w.x * .11 + w.z * .07), cos(uTime * 1.1 + w.z * .13)); }
   #endif
   vP = w.xyz; vN = n;
   vec4 v = viewMatrix * w; vD = -v.z;
   gl_Position = projectionMatrix * v;
+  #ifdef CITY
+    if (uBuild < aStep.x) gl_Position = vec4(0., 0., -9., 1.);   // not built yet: behind the lens
+  #endif
 }`;
 
 export const COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uSky, uSide, uBounce, uFog, uGlow, uTop; uniform vec4 uHaze; uniform float uNight, uTime, uExpo;
 uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform ivec2 uFew; uniform vec4 uMap; uniform float uJit, uCloud;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// h12 at the four corners of the square p lies in, all at once, and a smooth way between them
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+  vec4 q = fract(vec4(i, i + 1.) * .1031), x = q.xzxz, y = q.yyww, d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33), h = fract((x + y + 2. * d) * (x + d));
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 vec2 vogel(int i, int n, float a) { float r = sqrt((float(i) + .5) / float(n)), t = float(i) * 2.39996323 + a; return r * vec2(cos(t), sin(t)); }
 // the sun's shadow: sharp where a thing stands on the ground, softer the further it falls
@@ -139,15 +151,15 @@ const FRAG = /* glsl */`
 ${VARY}
 ${COMMON}
 uniform vec2 uRes; uniform sampler2D uMuggu; uniform vec4 uMugguAt;
-#ifdef STEP
-varying float vS;
-#endif
-#ifdef MAP
-uniform sampler2D uTex;
+#if defined(CITY) || defined(INDOOR)
+uniform float uLeaf;
+#define IS_LEAF (uLeaf > .5)
+#else
+#define IS_LEAF false
 #endif
 uniform vec4 uHome, uHand;
 #ifdef INDOOR
-uniform vec3 uFinA, uFinB, uFinK; uniform vec4 uLay, uPlan; uniform vec2 uCutX, uCutZ; uniform float uCutY;
+uniform sampler2D uTex; uniform float uPainted; uniform vec3 uFinA, uFinB, uFinK; uniform vec4 uLay, uPlan; uniform vec2 uCutX, uCutZ; uniform float uCutY;
 #endif
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)); }
 #ifdef INDOOR
@@ -159,24 +171,23 @@ void main() {
   #ifdef INDOOR
     if (vP.y > uCutY && (kind == 17 || (vP.x - uCutX.x) * uCutX.y > 0. || (vP.z - uCutZ.x) * uCutZ.y > 0.)) discard;   // 17: a door leaf, in the way wherever it stands
   #endif
-  #ifdef STEP
-    if (vS < 0.) discard;
-  #endif
   vec3 alb = pow(vC.rgb, vec3(2.2)); float ao = vC.a, glow = 0., rough = 1.; vec3 emit = vec3(0.);
   vec3 v = normalize(cameraPosition - vP);
-  #ifdef MAP
-    alb = pow(texture2D(uTex, vUv2).rgb, vec3(2.2));
-  #endif
   #ifdef INDOOR
+    if (uPainted > .5) alb = pow(texture2D(uTex, vUv2).rgb, vec3(2.2));
     vec4 fit = vec4(0.);
     if (kind == 16) {
       // the new floor is laid piece by piece, from the middle of the room outwards; each grows into its place
-      vec2 p = vUv2 * uPlan.xy + uPlan.zw, lay = uLay.xy; if (vM.z > .5) { p = p.yx; lay = lay.yx; } vec2 fw = fwidth(p), c, s; float id, sh1, sh2; int a = int(uFinA.x + .5), b = int(uFinB.x + .5);
-      piece(b, p, c, s, id); vec3 now = laid(b, p, c, s, id, fw, sh2); float shine = sh2;
+      vec2 p = vUv2 * uPlan.xy + uPlan.zw, lay = uLay.xy, c, s; if (vM.z > .5) { p = p.yx; lay = lay.yx; } vec2 fw = fwidth(p); vec3 was, now = vec3(0.); float id, dull, shine = 0.;
+      // what lay there before and what comes now go through the same lines: written out twice, the chip would take twice as long to learn them
+      for (int i = uFinK.x < .999 ? 0 : 1; i < 2; i++) { int k = int((i == 0 ? uFinA.x : uFinB.x) + .5); was = now; dull = shine; piece(k, p, c, s, id); now = laid(k, p, c, s, id, fw, shine); }
       if (uFinK.x < .999) { float t = clamp((uFinK.x * 6.2 - length(c - lay) * .11 - id * .3) / .4, 0., 1.); t = 1. - (1. - t) * (1. - t) * (1. - t); vec2 r = abs(p - c) / s; float on = step(max(r.x, r.y), t);
-        vec2 c0, s0; float i0; piece(a, p, c0, s0, i0); vec3 was = laid(a, p, c0, s0, i0, fw, sh1); float near = smoothstep(.3, .0, max(r.x, r.y) - t) * (1. - on) * step(.001, t) * (1. - t); now = mix(was * (1. - .55 * near), now * (1. + .25 * (1. - t)), on); shine = mix(sh1, sh2, on); }
+        float near = smoothstep(.3, .0, max(r.x, r.y) - t) * (1. - on) * step(.001, t) * (1. - t); now = mix(was * (1. - .55 * near), now * (1. + .25 * (1. - t)), on); shine = mix(dull, shine, on); }
       alb *= now; rough = shine;
-    } else if (kind == 13) { float k = uFinK.y, t = k > .999 ? 1. : smoothstep(0., .1, k * 1.5 - length(vP.xz - uLay.zw) * .28 - .12 * vnoise(vP.xz * 9.)); alb = mix(stone(int(uFinA.y + .5), vP), stone(int(uFinB.y + .5), vP), t); rough = .22; }
+    } else if (kind == 13) {
+      vec3 was; for (int i = uFinK.y < .999 ? 0 : 1; i < 2; i++) { was = alb; alb = stone(int((i == 0 ? uFinA.y : uFinB.y) + .5), vP); }
+      if (uFinK.y < .999) alb = mix(was, alb, smoothstep(0., .1, uFinK.y * 1.5 - length(vP.xz - uLay.zw) * .28 - .12 * vnoise(vP.xz * 9.))); rough = .22;
+    }
     else if (kind == 14) { fit = mix(metal(int(uFinA.z + .5)), metal(int(uFinB.z + .5)), smoothstep(0., 1., uFinK.z)); alb = fit.rgb; }
     if (!gl_FrontFacing && uCutY < 90.) alb = vec3(.012, .022, .018);
   #endif
@@ -222,9 +233,7 @@ void main() {
     float head = seed > .9 ? 0. : smoothstep(.05, 0., abs(run - vUv2.x)) * step(run, 1.02); alb = mix(vec3(.75, .72, .64), alb, on); emit = alb * (on * 2.1 + head * 6.) * uNight; glow = on * uNight * (seed > .9 ? .9 : .7) + head * uNight;
   } else if (kind == 4) {
     if (seed > .5) alb = mix(vec3(.92, .88, .78), alb, uNight); float tw = seed > .5 ? .62 + .38 * sin(uTime * 1.7 + vP.x * .9 + vP.z * 1.3) : 1.; emit = alb * uNight * (seed > .5 ? 5.5 : 3.2) * tw; glow = uNight * tw;
-  }
-  #endif
-  if (kind == 5) {
+  } else if (kind == 5) {
     // a window of ours: glass by day, a lit room after dark (a = 1 + chance of being lit)
     float on = smoothstep(.12 + .72 * fract(seed * 5.31), .2 + .72 * fract(seed * 5.31), uNight) * step(1. - vM.z / 255., fract(seed * 23.7));
     alb = mix(vec3(.05, .085, .078), alb, .1); rough = .08; float in1 = .72 + .28 * vnoise(vUv2 * 1.7 + seed * 40.);
@@ -235,6 +244,7 @@ void main() {
     n = normalize(vec3(g.x, 1., g.y)); rough = .03; float caust = pow(1. - abs(vnoise(q * 1.7 + t) - vnoise(q * 1.9 - t)), 9.);
     alb = mix(alb, alb * 1.7, caust * .5);
   }
+  #endif
 
   #ifdef INDOOR
     if (kind == 4) { emit = alb * (.5 + 2.7 * uNight); glow = .25 + .6 * uNight; }
@@ -260,17 +270,13 @@ void main() {
   #else
     vec3 at = vP;
   #endif
-  #ifdef LEAF
-    float sh = shade(vP, n);
-  #else
-    float sh = nl > 0. ? shade(at, n) : 0.;   // what faces away from the sun is in its own shade
-  #endif
+  float sh = IS_LEAF || nl > 0. ? shade(IS_LEAF ? vP : at, n) : 0.;   // what faces away from the sun is in its own shade; leaves let it through
   // shadows of small clouds crossing the town
   if (uCloud > .01) sh *= 1. - uCloud * smoothstep(.52, .74, vnoise(vP.xz * .0052 + vec2(uTime * .012, uTime * .006)) * .7 + vnoise(vP.xz * .015 + vec2(uTime * .02, 3.)) * .3);
-  #ifdef LEAF
+  if (IS_LEAF) {
     nl = clamp((dot(n, uSun) + .45) / 1.45, 0., 1.); sh = mix(sh, 1., .12);
     float back = pow(max(dot(-v, uSun), 0.), 3.) * .7; alb = mix(alb, alb * vec3(1.5, 1.35, .6), back * sh);
-  #endif
+  }
   float up = n.y * .5 + .5;
   vec3 L = uSunCol * nl * sh + (mix(uSide, uSky, up) + uBounce * (1. - up) * 1.5) * o;
   #ifdef INDOOR
@@ -286,16 +292,18 @@ void main() {
   // the glow of the low sun wraps round whatever faces it
   L += uGlow * .16 * pow(max(dot(normalize(vec3(n.x, .001, n.z)), normalize(vec3(uSun.x, .001, uSun.z))), 0.), 1.5) * (1. - up * .5) * o * (1. - uNight);
   #ifdef CITY
-    vec3 lamp = texture2D(uLamps, (vP.xz + n.xz * 1.2 - uMap.xy) * uMap.zw).rgb;
+    vec3 lamp = min(vec3(1., .66, .32) * texture2D(uLamps, (vP.xz + n.xz * 1.2 - uMap.xy) * uMap.zw).r, 1.);
     L += lamp * uNight * (3.4 * exp(-max(vP.y - 1., 0.) * .15)) * (.55 + .45 * max(n.y, 0.)) * ao;
   #endif
   vec3 col = alb * L;
+  #ifndef HOME
   if (rough < .9) {
     // glass and water take the sky, and a glint of the sun
     vec3 rf = reflect(-v, n); float fr = .05 + .95 * pow(1. - max(dot(n, v), 0.), 5.);
     vec3 sky = mix(pow(uFog, vec3(2.2)), pow(uTop, vec3(2.2)), smoothstep(-.05, .6, rf.y)) * 1.25;
     col += sky * fr * (1. - rough) * (.55 + .45 * o); col += uSunCol * pow(max(dot(rf, uSun), 0.), mix(900., 60., rough)) * sh * (1. - rough) * 1.6;
   }
+  #endif
   #ifdef INDOOR
     // polished metal is what it mirrors: behind whoever looks at it a lit room with one tall window, beyond it the open sky, dark between
     if (kind == 8 || kind == 14) {
@@ -315,11 +323,13 @@ let TIER = { block: 10, taps: 18 };
 export const setTier = t => { TIER = t; };
 // see-through things blend their colour but leave the glow channel alone
 export const CLEAR = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
-export function plaster({ city = true, leaf = false, sway = false, step = false, tint = false, indoor = false, home = false, map = null, own = {}, side = FrontSide, ...rest } = {}) {
-  const defines = { BLOCK: TIER.block, TAPS: TIER.taps };
-  if (city) defines.CITY = ''; if (leaf) defines.LEAF = ''; if (sway) defines.SWAY = ''; if (step) defines.STEP = ''; if (tint) defines.TINT = ''; if (map) defines.MAP = ''; if (indoor) defines.INDOOR = ''; if (home) defines.HOME = '';
-  return new ShaderMaterial({ uniforms: { ...U, ...own, ...(map ? { uTex: { value: map } } : {}) }, vertexShader: VERT, fragmentShader: FRAG, defines, side: leaf ? DoubleSide : side, ...rest });
-}
+const shared = (where, uniforms, fragmentShader, side) => new RawShaderMaterial({ glslVersion: GLSL3, uniforms, vertexShader: RAW_VERT + VERT, fragmentShader: RAW_FRAG + fragmentShader, defines: { BLOCK: TIER.block, TAPS: TIER.taps, [where]: '' }, defaultAttributeValues: ALONE, side });
+// outdoors; leaf: trees, which sway and let the light through; own: how far the thing is built, where that differs from the rest
+export const plaster = ({ leaf = false, own = {} } = {}) => shared('CITY', { ...U, uLeaf: { value: leaf ? 1 : 0 }, ...own }, FRAG, leaf ? DoubleSide : FrontSide);
+// the furnished flat and the balcony; map: a floor that is a painted picture
+export const inner = ({ leaf = false, map = null, own = {} } = {}) => shared('INDOOR', { ...U, uLeaf: { value: leaf ? 1 : 0 }, uTex: { value: map }, uPainted: { value: map ? 1 : 0 }, ...own }, FRAG, leaf ? DoubleSide : FrontSide);
+// the rooms of the open house
+export const rooms = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { BLOCK: TIER.block, TAPS: TIER.taps, HOME: '' } });
 // clear glass: mostly what is behind it, the sky at a glance, a glint of the sun
 export const pane = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, ...CLEAR, side: DoubleSide, defines: { BLOCK: 1, TAPS: 1 },
   fragmentShader: `${VARY}\n${COMMON}\nuniform vec2 uCutX, uCutZ; uniform float uCutY; void main() { if (vP.y > uCutY && ((vP.x - uCutX.x) * uCutX.y > 0. || (vP.z - uCutZ.x) * uCutZ.y > 0.)) discard; vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.) n = -n; float fr = pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n); float g = pow(max(dot(r, uSun), 0.), 260.); vec3 c = mix(uTop, uFog, .6); gl_FragColor = vec4(mix(c, vec3(1.), g), .1 + .5 * fr + g * .8); }` });
@@ -341,13 +351,5 @@ export const pool = own => new ShaderMaterial({ uniforms: { ...U, ...own }, vert
 // thin drawn lines, for what is planned and not yet built
 export const drawn = own => new ShaderMaterial({ uniforms: { ...U, ...own }, ...CLEAR, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
   fragmentShader: 'varying vec3 vP; uniform float uShow, uRise; uniform vec3 uInk; void main() { float k = smoothstep(uRise - 1., uRise + 5., vP.y); gl_FragColor = vec4(uInk, k * uShow); }' });
-// the same shapes seen from the sun (depth only) and from straight above (their height)
-export function depthOf(mat) {
-  const d = { ...mat.defines };
-  return new ShaderMaterial({ uniforms: mat.uniforms, vertexShader: VERT, defines: d, side: DoubleSide,
-    fragmentShader: `${d.STEP !== undefined ? 'varying float vS;' : ''} void main() { ${d.STEP !== undefined ? 'if (vS < 0.) discard;' : ''} gl_FragColor = vec4(1.); }` });
-}
-export function heightOf(mat) {
-  return new ShaderMaterial({ uniforms: mat.uniforms, vertexShader: VERT, defines: { ...mat.defines }, side: DoubleSide,
-    fragmentShader: `varying vec3 vP; ${mat.defines.STEP !== undefined ? 'varying float vS;' : ''} void main() { gl_FragColor = vec4(vP.y, vP.y, 0., 1.); }` });
-}
+// the same shapes seen from the sun, for the shadows, or from straight above, for the map of heights
+export const massOf = mat => shared('CITY', mat.uniforms, 'varying vec3 vP; void main() { gl_FragColor = vec4(vP.y, vP.y, 0., 1.); }', DoubleSide);

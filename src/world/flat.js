@@ -3,6 +3,7 @@
 // Plans are in feet (data.js): x runs east, y runs south, north is up. Everything leaves here in metres, centred.
 import { CanvasTexture, NoColorSpace } from 'three';
 import { K, Mesher, rgb } from './mesher.js';
+import { shape } from './shape.js';
 
 const FT = 0.3048;
 export const CUT = 4.2;                      // walls and tall furniture are cut here, so every room can be seen into
@@ -37,7 +38,7 @@ class Batch {
   }
   cyl(x, y0, z, r, h, side, top = side, seg = 14) { this.m.ink(side, side.k || 0).cyl(x, y0, z, r, h, { seg, cap: false, lo: y0 > 0.3 ? 0.94 : 0.8 }); this.m.ink(top, top.k || 0).prism(Array.from({ length: seg }, (_, k) => [x + r * Math.cos((k / seg) * 6.2832), z + r * Math.sin((k / seg) * 6.2832)]), [], y0 + h, y0 + h, { walls: false }); }
   ball(x, y, z, r, col, seg = 9, rings = 6) { this.m.ink(col, col.k || 0).ball(x, y, z, r, { seg, rings }); }
-  geometry() { const m = this.m; for (let i = 0; i < m.n * 3; i++) m.P[i] *= FT; return m.geometry(); }
+  geometry() { const m = this.m; for (let i = 0; i < m.n * 3; i++) m.P[i] *= FT; return shape(m.pack()); }
 }
 
 /* ---------- furniture, drawn in each piece's own frame: lx runs along its back, ly from the back to the front ---------- */
@@ -342,11 +343,15 @@ function tiles(g, x, y, w, h, px, rnd, size, base, grout) {
   for (let u = 0; u <= w; u += s) g.fillRect(x + u, y, t, h);
 }
 
+// how much of a blurred edge has come in, v blurs past it: from 0 to 1 (the normal distribution, Abramowitz and Stegun 26.2.17)
+const step = v => { const t = 1 / (1 + 0.2316419 * Math.abs(v)), k = 0.3989423 * Math.exp(-v * v / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return v > 0 ? 1 - k : k; };
+
 /* ---------- the plan ---------- */
+// the plan's extent, balconies included; the model is centred on it
+const extent = plan => [Math.min(...plan.rooms.map(r => r.x)) - 0.6, Math.min(...plan.rooms.map(r => r.y)) - 0.6, Math.max(...plan.rooms.map(r => r.x + r.w)) + 0.6, Math.max(...plan.rooms.map(r => r.y + r.d)) + 0.6];
+export const sizeOf = plan => { const [a, b, c, d] = extent(plan); return { w: (c - a) * FT, d: (d - b) * FT }; };
 export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
-  // the plan's extent, balconies included; the model is centred on it
-  const bx0 = Math.min(...plan.rooms.map(r => r.x)) - 0.6, by0 = Math.min(...plan.rooms.map(r => r.y)) - 0.6;
-  const bx1 = Math.max(...plan.rooms.map(r => r.x + r.w)) + 0.6, by1 = Math.max(...plan.rooms.map(r => r.y + r.d)) + 0.6;
+  const [bx0, by0, bx1, by1] = extent(plan);
   const bw = bx1 - bx0, bd = by1 - by0, ox = -(bx0 + bw / 2), oz = -(by0 + bd / 2);
   const W = x => x + ox, Z = y => y + oz;
   const solid = new Batch(), glass = new Batch(), above = new Batch();
@@ -501,7 +506,7 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   // --- the floor texture: finishes, then contact shadows multiplied in
   const cw = Math.round(bw * px), ch = Math.round(bd * px);
   const floorCv = document.createElement('canvas'); floorCv.width = cw; floorCv.height = ch;
-  const g = floorCv.getContext('2d');
+  const g = floorCv.getContext('2d', { willReadFrequently: true });
   const CX = v => (v - bx0) * px, CY = v => (v - by0) * px;
   const rnd = rng(seed);
   g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, cw, ch);
@@ -510,23 +515,19 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
     if (r.floor === 'wood') { g.fillStyle = '#fff'; g.fillRect(CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6); } else (FLOORS[r.floor] || FLOORS.tile)(g, CX(r.x) - 3, CY(r.y) - 3, r.w * px + 6, r.d * px + 6, px, rnd, r.w >= r.d ? 'x' : 'y');
     g.restore();
   }
-  g.save();
-  g.globalCompositeOperation = 'multiply';
-  const OFF = cw + ch + 400;                    // draw each footprint off the canvas; only its blurred shadow lands
+  // The soft shadow of a rectangle is one smooth step across times another one down, so it is worked out here and multiplied in. A canvas can
+  // blur too, but it blurs the whole picture again for each of the hundred pieces, and the page stood still for half a second
+  const pic = g.getImageData(0, 0, cw, ch), D = pic.data, soft = (from, to, blur, a, b) => Float32Array.from({ length: Math.max(0, b - a) }, (_, i) => step((a + i + 0.5 - from) / blur) - step((a + i + 0.5 - to) / blur));
   for (const s of shadows) {
-    const k = Math.min(0.62, 0.22 + s.h * 0.085);
-    g.shadowColor = `rgba(58, 44, 26, ${k.toFixed(3)})`;
-    g.shadowBlur = px * (0.25 + s.h * 0.1);
-    g.shadowOffsetX = OFF - px * 0.12 * Math.min(s.h, 2.5);
-    g.shadowOffsetY = -px * 0.16 * Math.min(s.h, 2.5);
-    g.fillStyle = '#000';
-    g.fillRect(CX(s.x) - OFF, CY(s.y), s.w * px, s.d * px);
+    const dark = Math.min(0.62, 0.22 + s.h * 0.085), blur = px * (0.125 + s.h * 0.05), lean = px * Math.min(s.h, 2.5), x = CX(s.x) - lean * 0.12, y = CY(s.y) - lean * 0.16, x1 = x + s.w * px, y1 = y + s.d * px;
+    const l = Math.max(0, Math.floor(x - blur * 3)), r = Math.min(cw, Math.ceil(x1 + blur * 3)), t = Math.max(0, Math.floor(y - blur * 3)), across = soft(x, x1, blur, l, r), down = soft(y, y1, blur, t, Math.min(ch, Math.ceil(y1 + blur * 3)));
+    for (let j = 0; j < down.length; j++) for (let i = 0, at = ((t + j) * cw + l) * 4; i < across.length; i++, at += 4) { const k = dark * down[j] * across[i]; D[at] *= 1 - k * 0.773; D[at + 1] *= 1 - k * 0.827; D[at + 2] *= 1 - k * 0.898; }   // towards a warm brown, rgb(58, 44, 26)
   }
-  g.restore();
+  g.putImageData(pic, 0, 0);
 
   // --- door swings for the layout view, drawn on a clear layer
   const ovCv = document.createElement('canvas'); ovCv.width = cw; ovCv.height = ch;
-  const o2 = ovCv.getContext('2d');
+  const o2 = ovCv.getContext('2d', { willReadFrequently: true });
   o2.strokeStyle = 'rgba(30, 43, 38, .78)';
   o2.lineWidth = Math.max(1.25, px * 0.05);
   for (const o of plan.doors) {
@@ -556,7 +557,7 @@ export function buildFlat(plan, { px = 30, seed = 1, anisotropy = 1 } = {}) {
   const tex = c => { const t = new CanvasTexture(c); t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = anisotropy; return t; };
 
   return {
-    solid: solid.geometry(), above: above.geometry(), glass: glass.geometry(), plan: [bw, bd, bx0, by0], floor: fm.geometry(), cast: cast.geometry(), floorTex: tex(floorCv), swings: tex(ovCv),
+    solid: solid.geometry(), above: above.geometry(), glass: glass.geometry(), plan: [bw, bd, bx0, by0], floor: shape(fm.pack()), cast: shape(cast.pack()), floorTex: tex(floorCv), swings: tex(ovCv),
     size: { w: bw * FT, d: bd * FT, r: (Math.hypot(bw, bd) / 2) * FT }, rooms: plan.rooms, cut: CUT * FT,
     at: (x, y) => [W(x) * FT, Z(y) * FT], centre: r => [W(r.x + r.w / 2) * FT, Z(r.y + r.d / 2) * FT], box: r => ({ x: W(r.x + r.w / 2) * FT, z: Z(r.y + r.d / 2) * FT, w: r.w * FT, d: r.d * FT }),
     roomAt: (x, z) => { const r = within(plan.rooms, x / FT - ox, z / FT - oz); return r ? r.id : null; },

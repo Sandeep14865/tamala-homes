@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { stage, slid } from './world/stage.js';
 import { useStage } from './World.jsx';
 import { tick } from './lib.jsx';
-import { PLANS } from './data.js';
+import { PLANS, nf } from './data.js';
 import { roomsOf, about, title } from './plan.js';
 
-const nf = v => Math.round(v).toLocaleString('en-IN');
 
 export function RoomTool({ id, as: H = 'h2', extra }) {
   const live = useStage(s => s.state) === 'live', [bhk, setBhk] = useState(stage.study.bhk), [room, setRoom] = useState(null), [walk, setWalk] = useState(false), row = useRef(null);

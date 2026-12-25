@@ -14,8 +14,13 @@ const BASE_ROADS = [
   { w: 14, p: [[-640, -330], [-420, -430], [-250, -492], [-60, -500], [150, -496], [350, -470]] },
   { w: 13, p: [[16, AT.pool[3] + 12], [10, AT.pool[3] + 56], [-20, AT.pool[3] + 160]] }, { w: 12, p: [[-262, 188], [-268, 360], [-250, AT.pool[3] + 26], [-20, AT.pool[3] + 36], [262, AT.pool[3] + 28], [272, 360], [262, 186]] },
 ];
-const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-export const roadGap = (x, z) => { let d = 1e9; for (const r of BASE_ROADS) for (let i = 0; i < r.p.length - 1; i++) { const e = segDist(x, z, r.p[i], r.p[i + 1]) - r.w / 2; if (e < d) d = e; } return d; };
+// how far it is from a spot to the edge of the nearest big road. Asked for every plot and every tree, so the roads are laid out for it piece by piece
+const PIECES = BASE_ROADS.flatMap(r => r.p.slice(1).map((b, i) => { const a = r.p[i], dx = b[0] - a[0], dz = b[1] - a[1]; return { x: a[0], z: a[1], dx, dz, dd: dx * dx + dz * dz, half: r.w / 2 }; }));
+export const roadGap = (x, z) => {
+  let d = 1e9;
+  for (const s of PIECES) { const t = Math.min(1, Math.max(0, ((x - s.x) * s.dx + (z - s.z) * s.dz) / s.dd)), u = x - s.x - s.dx * t, v = z - s.z - s.dz * t, q = u * u + v * v, near = d + s.half; if (near > 0 && q < near * near) d = Math.sqrt(q) - s.half; }
+  return d;
+};
 // ground kept free of houses: [x, z, half width, half depth]
 const FREE = [[AT.letters[0], (292 + AT.pool[3] + 74) / 2, 214, (AT.pool[3] - 216) / 2], [AT.arundelpet[0], AT.arundelpet[1], 36, 36], [AT.amaravati[0], AT.amaravati[1], 65, 49], [AT.gorantla[0] + 8, AT.gorantla[1] - 8, 91, 83],
   [-74, -54, 66, 14], [0, -76, 900, 9], [AT.hospital[0], AT.hospital[1], 44, 34], [-190, 70, 34, 28]];
@@ -81,8 +86,8 @@ function shop(m, rnd, w, d, floors) {
 
 /* ---------- all of it ---------- */
 export async function buildCity({ dense = 1, breathe = async () => {} } = {}) {
-  const rnd = rng(11), chunks = new Map(), ground = new Mesher(20000), trees = [], palms = [], lamps = [];
-  const chunk = (x, z) => { const k = `${Math.floor(x / 240)},${Math.floor(z / 240)}`; if (!chunks.has(k)) chunks.set(k, new Mesher(9000)); return chunks.get(k); };
+  const rnd = rng(11), chunks = new Map(), bin = new Mesher(4000), ground = new Mesher(26000), trees = [], palms = [], lamps = [];
+  const chunk = (x, z) => { const k = `${Math.floor(x / 240)},${Math.floor(z / 240)}`; if (!chunks.has(k)) chunks.set(k, new Mesher(18000)); return chunks.get(k); };
 
   /* ground: earth, lanes, roads */
   ground.ink('#d5cdb9', K.GROUND).quad([-2600, 0, 2400], [2600, 0, 2400], [2600, 0, -2900], [-2600, 0, -2900]);
@@ -115,7 +120,7 @@ export async function buildCity({ dense = 1, breathe = async () => {} } = {}) {
         const main = gap < 24, mw = w - 0.5 - rnd() * 1.8, md = d - 1.2 - rnd() * 3.4, fl = Math.max(1, Math.round(1.2 + rnd() * 2.1 + (main ? 1.5 : 0) + (Math.hypot(x, z - 30) < 260 ? 0.6 : 0)));
         const make = main && rnd() < 0.7 ? shop : house, near = !far && dense > 0.6, m = chunk(x, z).at(x, z, yaw + (r ? 0 : Math.PI)), top = lowBeside(x, z);
         // too tall for its place: a lower one is built, and the tall one goes into the bin, so that the dice fall the same way for the rest of the town
-        if (fl > top) { make(new Mesher(4000), rnd, mw, md, fl, near); make(m, rng(i * 97 + j * 13 + c), mw, md, top, near); } else make(m, rnd, mw, md, fl, near);
+        if (fl > top) { make(bin.empty(), rnd, mw, md, fl, near); make(m, rng(i * 97 + j * 13 + c), mw, md, top, near); } else make(m, rnd, mw, md, fl, near);
         if (rnd() < 0.34) { const o = md / 2 + 1.7, s = r ? 1 : -1; (rnd() < 0.24 ? palms : trees).push([x + Math.sin(yaw) * o * s + (rnd() - 0.5) * w, 0, z + Math.cos(yaw) * o * s, 0.55 + rnd() * 0.5, rnd()]); }
       }
     }

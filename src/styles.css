@@ -15,12 +15,12 @@
 /* what stands at the foot of a tall screen leaves this much free below it: a margin, and on a phone the bar as well */
 @property --foot { syntax: "<length>"; inherits: true; initial-value: 12px; }
 :root {
-  transition: --fg .55s linear, --fg2 .55s linear, --slab .55s linear, --on .55s linear, --on2 .55s linear, --line .55s linear, --wall .55s linear, --lit .55s linear;
   --ink: #0f231d; --cream: #f7f4eb; --turmeric: #e0a526; --leaf: #2f6b52; --booked: #e08a63; --sold: #cc4636; --slab: #fbfaf5; --line: rgb(15 35 29 / .16);
   --wall: #ebeadf; --lit: #fdfbef; --fg: #0f231d; --fg2: #3b4c45; --on: #0f231d; --on2: #4b5c54; --sky: #0c241e;
   --gut: clamp(20px, 4.4vw, 76px); --brand: "Anek Latin Variable", "Anek Fit", sans-serif; --ease: cubic-bezier(.2, .7, .2, 1); --focus: var(--leaf);
   --cast: 0 2px 4px rgb(20 40 34 / .1), 0 12px 22px -8px rgb(20 40 34 / .26), 0 40px 74px -26px rgb(20 40 34 / .42);
 }
+:root[data-in] { transition: --fg .55s linear, --fg2 .55s linear, --slab .55s linear, --on .55s linear, --on2 .55s linear, --line .55s linear, --wall .55s linear, --lit .55s linear; }   /* not while the loader stands: nobody sees it, and it would restyle the whole page in every frame */
 :root[data-sky="night"] { --wall: #10271f; --lit: #17342b; --fg: #f7f4eb; --fg2: rgb(247 244 235 / .78); --slab: #143029; --on: #f7f4eb; --on2: rgb(247 244 235 / .74); --line: rgb(247 244 235 / .2); --focus: var(--turmeric);
   --cast: 0 18px 60px -12px rgb(0 0 0 / .55), 0 2px 10px rgb(0 0 0 / .3); }
 *, *::before, *::after { box-sizing: border-box; }
@@ -41,9 +41,6 @@ a { color: inherit; text-decoration: none; } button { font: inherit; color: inhe
 .world, .stills, .stills img { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; }
 .world { z-index: 0; background: #0c241e; } .stills { z-index: 0; overflow: hidden; } .stills img { object-fit: cover; }
 .page { position: relative; z-index: 1; }
-.loader { position: fixed; inset: 0; z-index: 60; background: #0c241e; color: var(--cream); display: grid; place-items: center; pointer-events: none; }
-.loader__draw { position: absolute; left: 50%; top: 44%; translate: -50% -50%; }
-.loader__foot { position: absolute; left: 0; right: 0; bottom: clamp(30px, 7vh, 72px); display: flex; justify-content: center; align-items: center; gap: 20px; font-size: 1.125rem; } .loader__foot .te { height: 30px; }
 .muggu { width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; } .muggu circle { fill: currentColor; stroke: none; }
 .te { fill: currentColor; height: 1.5em; width: auto; overflow: visible; }
 

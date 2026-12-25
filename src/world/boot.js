@@ -3,18 +3,14 @@
 import { Vector3 } from 'three';
 import { createEngine } from './engine.js';
 import { U } from './materials.js';
-import { buildModel, AT, topOf } from './model.js';
+import { buildModel } from './model.js';
 import { stage } from './stage.js';
 import { sunAt, toVec, lightAt } from './sun.js';
-import { FLOORS } from './places.js';
+import { AREA, AT, FLOORS, DENSE } from './places.js';
+import { topOf } from './towers.js';
+import workshop from './parts.worker.js?worker&url';
 import { standAt, floorY, DEEP } from './balcony.js';
 
-export function pickTier() {
-  const q = new URLSearchParams(location.search).get('tier'); if (q) return q;
-  const touch = matchMedia('(pointer: coarse)').matches, cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
-  if (touch && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) return 'mid';   // Safari hides how many cores there are; the chips are quick
-  return touch || cores < 6 || mem < 4 ? (cores >= 6 && mem >= 4 ? 'mid' : 'low') : 'high';
-}
 const V = new Vector3(), T = new Vector3(), rad = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t, ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 // where somebody stands to choose a finish: the part, the point looked at (plan feet, and how high), from which side, how much fits across a wide
@@ -23,19 +19,28 @@ const CHOOSE = {
   2: { floor: { at: [22.6, 9.6, 1.4], yaw: -20, pitch: 37, w: [9.6, 5.8], x: [16.3, -1], y: [18.6, 1] }, counter: { at: [28.4, 23.4, 2.4], yaw: -142, pitch: 35, w: [6.2, 4], x: [22.39, -1], y: [19.3, -1] }, fittings: { at: [8.8, 13.4, 2.7], yaw: 24, pitch: 32, w: [4.9, 3], x: [11.7, 1], y: [15.7, 1] } },
   3: { floor: { at: [25, 10.4, 1.4], yaw: -20, pitch: 37, w: [10.8, 6.4], x: [17.3, -1], y: [20.7, 1] }, counter: { at: [33, 26, 2.4], yaw: -142, pitch: 35, w: [6.4, 4.1], x: [26.3, -1], y: [21.3, -1] }, fittings: { at: [9.7, 14.2, 2.7], yaw: -16, pitch: 32, w: [5.1, 3.1], x: [6.3, -1], y: [17.7, 1] } },
 };
+// how long the camera takes from the muggu on the ground to the first view, in seconds
+const RISE = 2.7;
 const PARTS = ['floor', 'counter', 'fittings'], LASTS = [2.4, 1, 0.5], turned = v => ((v % 360) + 540) % 360 - 180;
 
-export async function boot(canvas) {
-  const tier = pickTier(), E = createEngine(canvas, tier), asked = new URLSearchParams(location.search).has('tier');   // asked: the pictures are taken at full sharpness, however long a frame takes
-  let step = 0; const breathe = async () => { stage.tell({ progress: Math.min(0.96, ++step / 13) }); await new Promise(r => setTimeout(r)); };
-  const M = await buildModel(E, { dense: tier === 'high' ? 1 : tier === 'mid' ? 0.62 : 0.45, breathe });
+// the numbers the model is made of (parts.js): from the thread that is already working on them, or worked out here in small steps
+function numbers(door) {
+  return (door.parts || door.work(workshop, import.meta.env.DEV ? 'module' : 'classic')).catch(async e => {
+    console.warn('[tamala] no thread for the model:', e.message); let n = 0;
+    return (await import('./parts.js')).buildParts({ dense: DENSE[door.tier], step: async () => { door.at(0.4 * (++n / 13)); await new Promise(r => setTimeout(r)); } });
+  });
+}
+// told: called as soon as the graphics chip has its first work, which it does while the page builds itself
+export async function boot(canvas, gl, told) {
+  const door = window.doorstep, tier = door.tier, E = createEngine(canvas, gl, tier), asked = new URLSearchParams(location.search).has('tier');   // asked: the pictures are taken at full sharpness, however long a frame takes
   const fit = () => E.size(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
   let fitted = ''; const fit0 = fit, sized = () => { const k = `${canvas.clientWidth}x${canvas.clientHeight}`; if (k !== fitted) { fitted = k; fit0(); } };
   sized(); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(sized, 90); });
-  M.slide(0); E.survey({ x0: -760, z0: -1040, size: 1720 });
+  const M = await buildModel(E, numbers(door), { dense: DENSE[tier], asked: told }); door.at(0.5);
+  await E.survey(AREA, M.lamps, t => door.at(0.5 + 0.15 * t)); M.slide(0);
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); });
 
-  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null;
+  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0;
   const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -49,7 +54,7 @@ export async function boot(canvas) {
     for (const k of LOOK) pose[k] = p[k]; pose.hour = hour;
     if (blend < 1) { blend = Math.min(1, blend + dt / (stage.calm ? 0.01 : 1.9)); const e = ease(blend); for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(from.w), Math.log(p.w), e) + Math.sin(e * Math.PI) * 0.35) : mix(from[k], p[k], e); let dh = hour - from.hour; pose.hour = from.hour + dh * e; }
     // the opening: straight above the muggu on the plaza, before dawn, then up and back until the name stands below
-    if (opening) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 1.1 : 4.4));
+    if (opening) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 0.9 : RISE));
     if (open < 1) {
       const e = ease(open), size = stage.mugguPx || 400, W0 = (40 / size) * E.size2[0], a = { x: AT.plaza[0], y: 0, z: AT.plaza[1], yaw: 0, pitch: 89.4, w: W0, h: 0, fov: p.fov, sx: 0, sy: -(stage.mugguY || 0), tilt: 0, near: 0.95, thick: 900, mist: 0.2 };
       for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(a.w), Math.log(pose.w), clamp(e * 1.02))) : mix(a[k], pose[k], k === 'pitch' ? ease(clamp((open - 0.12) / 0.88)) : e);
@@ -75,7 +80,7 @@ export async function boot(canvas) {
       for (const [i, k] of PARTS.entries()) { const a = U.uFinA.value, b = U.uFinB.value, t = U.uFinK.value, v = stage.finish[k]; if (b.getComponent(i) !== v) { a.setComponent(i, b.getComponent(i)); b.setComponent(i, v); t.setComponent(i, 0); } t.setComponent(i, stage.calm ? 1 : Math.min(1, t.getComponent(i) + dt / LASTS[i])); } }
     // the view from a balcony. The scroll takes the camera round to that side of the tower; on the way it turns from the tower to the town and
     // backs in over the rail. Another floor is a ride in the lift; another side or tower is there after a blink. Dragging turns the head
-    { const S = stage.sight, on = S.key === stage.key ? p.sight : 0, tow = M.TWR[S.key] && M.TWR[S.key][S.tower], B = M.balcony; let see = 0;
+    { const S = stage.sight, on = S.key === stage.key ? p.sight : 0, tow = M.TWR[S.key] && M.TWR[S.key][S.tower], B = M.balcony(on > 0.001 && !!tow); let see = 0;
       if (on > 0.001 && tow) {
         const id = `${S.key} ${S.tower} ${S.side} ${S.unit}${stage.calm ? ` ${S.floor}` : ''}`, y = floorY(S.floor), stand = () => { stood = { id, tow, at: standAt(tow, S.side, S.unit) }; up = y; upV = 0; turn = S.turn; };
         if (!stood || on < 0.03) { stand(); blink = 0; }
@@ -97,7 +102,7 @@ export async function boot(canvas) {
         // the furnished balcony takes its place while the camera looks the other way
         see = T1 > 0.62 ? Math.max(0.02, S1(on, 0.5, 1)) : 0; B.group.position.set(x + ox * step, up, z + oz * step); B.group.rotation.y = base * rad; B.arrange((0.5 - pose.sx) * 2 * half * aspect * (DEEP + step - back), tall); U.uStand.value.set(x, up, z, see ? 1 : 0); U.uOut.value.set(ox, oz);
       } else { stood = null; blink = 0; U.uStand.value.w = 0; }
-      B.group.visible = see > 0; M.scaffold.visible = !see; M.scaffold.userData.caster.userData.off = !!see; for (const m of M.name) m.visible = !(on > 0.001); pose.on = see; }
+      if (B) B.group.visible = see > 0; M.scaffold.visible = !see; M.scaffold.userData.caster.userData.off = !!see; for (const m of M.name) m.visible = !(on > 0.001); pose.on = see; }
     // the flat as an architect's plan: straight down, almost without perspective
     planK += ((p.study > 0.5 && p.fin < 0.5 && stage.study.plan ? 1 : 0) - planK) * (1 - Math.exp(-dt / 0.28)); if (planK > 0.001) { pose.pitch = mix(pose.pitch, 89.4, planK); pose.yaw = mix(pose.yaw, 0, planK); pose.fov = mix(pose.fov, 14, planK); }
     prev = { ...pose };
@@ -124,7 +129,7 @@ export async function boot(canvas) {
 
     /* the house that is the name: the line of light runs round its letters, then the rooms light up one after the other */
     const home = cam.position.z > AT.letters[1] && cam.position.y < 160; M.water.visible = cam.position.z > AT.pool[1] - 30; E.water.on = M.water.visible && home;
-    if (opening && open > 0.34 && wake < 1) wake = Math.min(1, wake + dt / (stage.calm ? 0.01 : 3.4)); U.uHome.value.w = clamp(wake * 1.7); U.uHome.value.z = clamp((wake - 0.22) / 0.78) * (0.5 + 0.5 * L.night);
+    if (opening && open > 0.2 && wake < 1) wake = Math.min(1, wake + dt / (stage.calm ? 0.01 : 2.3)); U.uHome.value.w = clamp(wake * 1.7); U.uHome.value.z = clamp((wake - 0.22) / 0.78) * (0.5 + 0.5 * L.night);
     if (home) { const [o, v] = api.ray((stage.pointer[0] * 0.5 + 0.5) * W, (stage.pointer[1] * 0.5 + 0.5) * H), t = (AT.letters[1] - o[2]) / v[2], on = stage.opened && time * 1000 - stage.seen < 2600 && t > 0 ? 1 : 0, h = U.uHand.value; h.z = FLOORS > 8 ? 15 : 9;
       // with nobody pointing, the light goes along the name by itself, from the T to the S, and starts again
       const u = (time * 0.075) % 1, idle = !on && wake >= 1 && !stage.calm, go = 1 - Math.exp(-dt / (on ? 0.09 : 0.5)), to = on ? [o[0] + v[0] * t, o[1] + v[1] * t] : [AT.letters[0] + (u * 1.24 - 0.62) * 117, AT.gate[1] * 2.05 + Math.sin(u * 19) * AT.gate[1] * 1.05];
@@ -134,7 +139,7 @@ export async function boot(canvas) {
 
     /* what moves in the model */
     M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.fly.uKAt.value.set(...(home ? [AT.letters[0], FLOORS > 8 ? 84 : 34, 262] : [-40, 60, -640])); M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; M.toCome.visible = p.rest > 0.01; { const b = p.build, up = clamp((b - 0.015) / 0.06), off = clamp((b - 0.8) / 0.07), y = -72 * (1 - up * up * (3 - 2 * up)) - 72 * off * off * (3 - 2 * off); M.lift.visible = y > -70; M.lift.position.y = y; } M.inkB.uShow.value = p.rest * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
-    M.drawer.visible = M.flatCast.visible = p.out > 0.001 || p.near < 0.9; M.slide(p.out); if (!stage.calm) M.tick(time, dt, home);
+    M.drawer.visible = M.flatCast.visible = p.out > 0.001 || p.near < 0.9; if (M.drawer.visible && !M.flats[shown.bhk]) M.makeFlat(shown.bhk); M.slide(p.out); if (!stage.calm) M.tick(time, dt, home);
     M.way.uWay.value = p.way; M.way.uFromP.value = stage.way.from; M.way.uPick.value = stage.way.pick; M.way.uGrow.value += ((p.way > 0.3 ? 1 : 0) - M.way.uGrow.value) * (1 - Math.exp(-dt / 0.6));
     if (stage.study.bhk !== shown.bhk) { shown.bhk = stage.study.bhk; M.makeFlat(shown.bhk); for (const k in M.flats) { const on = +k === shown.bhk; M.flats[k].group.visible = on; M.flats[k].twins.forEach(t => { t.visible = on; }); } }
     mine += ((stage.booked ? 1 : 0) - mine) * (1 - Math.exp(-dt / 0.35)); M.mine.visible = mine > 0.02; M.mine.scale.setScalar(0.6 + 0.4 * mine);
@@ -154,14 +159,18 @@ export async function boot(canvas) {
     E.draw();
     for (const f of labels) f();
 
+    // what the first picture did without comes in while the camera rises. Once it has arrived, what is still to be made for further down the page
+    // follows, one thing after the other: when the visitor is not scrolling, or if they never stop, now and then
+    if (left && opening && (E.left() || (open >= 1 && blend >= 1))) { idle = scrollY === wasY ? idle + dt : 0; wasY = scrollY; if ((still += dt) > (E.left() ? 0.05 : idle > 0.25 ? 0.2 : 0.8)) { still = 0; left = M.more(); } }
+
     /* keep watch on the frame rate */
     if (!asked && open >= 1 && blend >= 1 && document.visibilityState === 'visible' && !stage.resting) { slow += dt; if (++count === 45) { const ms = (slow / 45) * 1000; if (ms > 21 && E.scale > E.least) { E.scale = Math.max(E.least, E.scale - (ms > 32 ? 0.24 : 0.12)); good = 0; } else if (ms < 17.4 && E.scale < 1 && ++good > 8) { E.scale = Math.min(1, E.scale + 0.06); good = 0; } slow = count = 0; } }
-    return pose.hour;
+    return open < 1 ? hour : pose.hour;   // while it rises the page already wears the colours of where it will arrive
   }
   const api = {
     frame, E, M, U,
     open() { opening = true; stage.opened = true; },
-    skip() { opening = true; open = wake = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1,
+    skip() { opening = true; open = wake = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1 && !left,
     // where a point of the model is on the screen, or null when it is behind the camera
     where([x, y, z]) { V.set(x, y, z).project(cam); return V.z > 1 ? null : [(V.x * 0.5 + 0.5) * E.size2[0], (-V.y * 0.5 + 0.5) * E.size2[1], V.z]; },
     label(f) { labels.add(f); return () => labels.delete(f); },
@@ -170,6 +179,9 @@ export async function boot(canvas) {
     pick(cx, cy) { return M.status.pick(...api.ray(cx, cy)); },
     roomAt(cx, cy) { const [o, d] = api.ray(cx, cy), D = M.drawer.position, t = (D.y - o[1]) / d[1], F = M.flats[stage.study.bhk]; return F ? F.roomAt(o[0] + d[0] * t - D.x, o[2] + d[2] * t - D.z) : null; },
   };
-  stage.engine = api; stage.tell({ state: 'live', progress: 1 });
+  // behind the loader: everything once, then the very picture it will give way to
+  await E.rehearse(t => door.at(0.65 + 0.3 * t)); for (let i = 0; i < 60 && !stage.view; i++) await new Promise(r => setTimeout(r, 25));   // the page says where the camera stands
+  if (stage.view) { frame({ ...stage.view }, stage.view.hour, 0, performance.now() / 1000); await E.rest(); }
+  stage.engine = api; stage.tell({ state: 'live' });
   return api;
 }

@@ -39,9 +39,11 @@ export function muggu(size = 7, { wall = () => false, shape = 'diamond' } = {}) 
   });
   return { dots, paths, box: [-1, -1, n + 1, n + 1], size: n };
 }
+// the one on the plaza in front of the name, which is also the one the loader draws; and the small one between sections
+export const PLAZA = muggu(9, { wall: (i, j, s) => (i === 4 && (s === 0 || s === 2) && j % 2 === 0) || (j === 4 && (s === 1 || s === 3) && i % 4 === 2) }), SMALL = muggu(5);
 // paint one on a canvas for the plaza in the model
 export function paintMuggu(px, m) {
-  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), [x, y, w] = m.box, k = px / w;
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d', { willReadFrequently: true }), [x, y, w] = m.box, k = px / w;
   g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.scale(k, k); g.translate(-x, -y); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 0.1; g.lineJoin = g.lineCap = 'round';
   for (const d of m.paths) g.stroke(new Path2D(d));
   for (const [i, j] of m.dots) { g.beginPath(); g.arc(i, j, 0.1, 0, 7); g.fill(); }

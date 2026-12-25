@@ -1,6 +1,6 @@
 // Page copy for Tamala Homes. Every project fact here is a placeholder for a fictional agency.
 // Numbers and flat data live in data.js.
-import { PLANS, UNIT_TYPES, flatsFor } from './data.js';
+import { PLANS, UNIT_TYPES, flatsFor, nf } from './data.js';
 
 export const ORDER = ['arundelpet', 'amaravati-road', 'gorantla'];
 
@@ -72,7 +72,7 @@ export const STAGES = [
 ];
 
 /* ---------- what buyers ask, answered from the facts above and the plans: [question, answer, a link's words, where it leads] ---------- */
-const nf = n => Math.round(n).toLocaleString('en-IN'), area = (bhk, open) => nf(PLANS[bhk].rooms.filter(r => !!r.open === open).reduce((s, r) => s + r.w * r.d, 0));
+const area = (bhk, open) => nf(PLANS[bhk].rooms.filter(r => !!r.open === open).reduce((s, r) => s + r.w * r.d, 0));
 export const CARPET = { 2: area(2, false), 3: area(3, false) }, SUPER = Object.fromEntries([2, 3].map(b => [b, nf(UNIT_TYPES.find(u => u.bhk === b).area)]));
 // a project's table: what its first screen has not said yet
 export const details = key => { const fact = n => PAGES[key].facts.find(([k]) => k === n), towers = fact('Towers') || fact('Tower');

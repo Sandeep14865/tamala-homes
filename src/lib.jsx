@@ -1,7 +1,8 @@
 // Small shared pieces: a history router, and the helpers every page uses.
-import { useSyncExternalStore, useRef, useEffect, useState, createContext, useContext } from 'react';
+import { useSyncExternalStore, useRef, useEffect, useState } from 'react';
 import { useInView, useReducedMotion, animate } from 'framer-motion';
 import { scrollToY } from './smooth.js';
+import { stage } from './world/stage.js';
 
 export const EASE = [0.2, 0.7, 0.2, 1];
 // a little bounce, only after a flick or a drag
@@ -62,8 +63,7 @@ export function Link({ to, children, onClick, ...rest }) {
 }
 
 /* ---------- the opening has finished: the first words wait for this ---------- */
-export const Ready = createContext(true);
-export const useReady = () => useContext(Ready);
+export const useReady = () => useSyncExternalStore(f => stage.on(f), () => stage.entered);
 
 /* ---------- a number that counts up once ---------- */
 export function Counter({ to, suffix = '', duration = 1.6 }) {

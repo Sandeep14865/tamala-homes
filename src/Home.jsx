@@ -15,7 +15,7 @@ import { stage, direct, slid } from './world/stage.js';
 import { HOME, GOR, GF, WHEN, FH, STILT } from './world/places.js';
 import { Signs } from './signs.jsx';
 import { home } from './scripts.js';
-import { UNIT_TYPES, flatsFor } from './data.js';
+import { UNIT_TYPES, flatsFor, nf } from './data.js';
 import { PAGES, ORDER, STAGES, AMENITIES, ALSO } from './content.js';
 
 const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'], ['Flats', '#flats', 'flat'], ['Amenities', '#amenities', 'life'], ['Locations', '#map', 'town'], ['Compare', '#compare', 'compare']];
@@ -24,7 +24,7 @@ const LINKS = [['Projects', '#projects', 'p0'], ['Building', '#build', 'build'],
 // what most people come for, answered at once: how many flats of a size are available, and where
 const LEFT = Object.fromEntries(ORDER.map(k => [k, Object.fromEntries([2, 3].map(b => [b, flatsFor(k).filter(f => f.status === 'available' && f.bhk === b).length]))]));
 function Finder() {
-  const [bhk, setBhk] = useState(3), area = UNIT_TYPES.find(u => u.bhk === bhk).area.toLocaleString('en-IN');
+  const [bhk, setBhk] = useState(3), area = nf(UNIT_TYPES.find(u => u.bhk === bhk).area);
   return (
     <div className="slab finder">
       <div className="finder__top">
@@ -42,7 +42,7 @@ function Finder() {
 function Hero() {
   const ready = useReady(), calm = useReducedMotion(), first = useRef(!stage.opened).current;
   // the words come while the camera is still rising on the first visit, sooner on the way back, and at once where nothing flies
-  const wait = calm || stage.state === 'none' ? 0 : first ? 2.1 : 1.2;
+  const wait = calm || stage.state === 'none' ? 0 : first ? 0.2 : 1.2;
   const show = d => ({ initial: { opacity: 0, y: 26 }, animate: ready ? { opacity: 1, y: 0 } : {}, transition: { duration: 1, ease: EASE, delay: d } });
   return (
     <Beat id="hero" h={1.55} className="beat--hero" label="hero-h">

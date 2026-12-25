@@ -1,6 +1,9 @@
 // Tamala Homes: project, flat, floor-plan and map data.
 // Everything here is a placeholder for a fictional agency.
 
+// a number with its commas, the way it is written in India. The browser can do this too, but takes a phone 70 ms to look it up
+export const nf = v => String(Math.round(v)).replace(/(\d)(?=(\d\d)+\d$)/g, '$1,');
+
 // Stand-in contact details: replace with the real numbers before launch.
 export const CONTACT = {
   phone: '+910000000000',          // stand-in: no real number was given

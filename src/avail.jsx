@@ -6,7 +6,7 @@ import { Link, Arrow, project as coast, tick } from './lib.jsx';
 import { useStage } from './World.jsx';
 import { wa } from './components.jsx';
 import { stage, slid } from './world/stage.js';
-import { PROJECTS, STATUS, UNIT_TYPES, flatsFor } from './data.js';
+import { PROJECTS, STATUS, UNIT_TYPES, flatsFor, nf } from './data.js';
 import { PAGES, ORDER } from './content.js';
 
 const UNITS = UNIT_TYPES.map(u => u.code), open = x => x.status === 'available';
@@ -20,7 +20,7 @@ export function Availability({ page, onPick }) {
   const ask = useRef(stage.ask || 0).current; useEffect(() => { stage.ask = 0; }, []);
   const [id, setId] = useState(() => ([...flats].reverse().find(f => open(f) && f.bhk === (ask || 3)) || (ask ? flats.findLast(f => f.bhk === ask) : flats.find(open)) || flats[0]).id), [filter, setFilter] = useState(ask), [near, setNear] = useState(false);
   const [f, index] = byId.get(id), tag = useRef(null), drag = useRef(null), board = useRef(null), keyed = useRef(false);
-  const left = b => flats.filter(x => open(x) && (!b || x.bhk === b)).length, area = x => x.area.toLocaleString('en-IN');
+  const left = b => flats.filter(x => open(x) && (!b || x.bhk === b)).length, area = x => nf(x.area);
   useEffect(() => { if (live) stage.engine.M.status.show(page.key, flats); }, [live, page.key, flats]);
   useEffect(() => { stage.avail = { key: page.key, flat: f, index, bhk: filter, near }; }, [page.key, f, index, filter, near]);
   useEffect(() => { onPick && onPick(f); }, [f, onPick]);

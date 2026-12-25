@@ -3,7 +3,8 @@
 // the visitor goes, and the tower's own balcony, a few boxes, makes room for it (uStand in materials.js).
 import { Group, Mesh, Vector3 } from 'three';
 import { K, Mesher, rng } from './mesher.js';
-import { plaster } from './materials.js';
+import { shape } from './shape.js';
+import { inner } from './materials.js';
 import { STILT, FH, TW, TD } from './towers.js';
 import { LOOKS } from '../data.js';
 
@@ -44,8 +45,8 @@ function marigold(m, x, y, z, r, rnd, cols) {
 }
 
 export function makeBalcony(clear) {
-  const sm = plaster({ city: false, indoor: true }), lm = plaster({ city: false, indoor: true, leaf: true, sway: true }), group = new Group(), rnd = rng(77), z = -DEEP;
-  const mesh = (m, mat, into = group) => { const o = new Mesh(m.geometry(), mat); o.frustumCulled = false; into.add(o); return o; };
+  const sm = inner(), lm = inner({ leaf: true }), group = new Group(), rnd = rng(77), z = -DEEP;
+  const mesh = (m, mat, into = group) => { const o = new Mesh(shape(m.pack()), mat); o.frustumCulled = false; into.add(o); return o; };
   /* the floor, the kerb, the rail with its glass */
   const s = new Mesher(4000), g = new Mesher(200);
   s.ink('#cdc3b1').box(-2.7, -0.2, z - 0.1, 2.7, 0, 0.3).ink('#fffdf7').box(-2.72, -0.22, z - 0.13, 2.72, 0.02, z - 0.1).ink('#e8e3da').box(-2.7, 0, z - 0.06, 2.7, 0.12, z + 0.06);

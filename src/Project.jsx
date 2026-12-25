@@ -16,7 +16,7 @@ import { Finish } from './finish.jsx';
 import { useStage } from './World.jsx';
 import { stage, direct } from './world/stage.js';
 import { project as script } from './scripts.js';
-import { PLANS, flatsFor } from './data.js';
+import { PLANS, flatsFor, nf } from './data.js';
 import { PAGES, ORDER, QUESTIONS, details } from './content.js';
 
 const LINKS = key => [['Location', '#location', 'town'], ['Availability', '#availability', 'avail'], ['View', '#view', 'sight'], ['Photos', '#gallery', 'gallery'], ['Floor plans', '#plans', 'plan'], ...(key === 'arundelpet' ? [] : [['Finishes', '#finishes', 'finish']]), ['Questions', '#questions', 'questions']];
@@ -26,7 +26,7 @@ function PlanFacts() {
   const [bhk, setBhk] = useState(stage.study.bhk), [plan, setPlan] = useState(false), live = useStage(s => s.state) === 'live';
   useEffect(() => stage.onFrame(() => { if (stage.study.bhk !== bhk) setBhk(stage.study.bhk); }), [bhk]);
   useEffect(() => { stage.study.plan = plan; return () => { stage.study.plan = false; }; }, [plan]);
-  const p = PLANS[bhk], sq = l => Math.round(l.reduce((s, r) => s + r.w * r.d, 0)).toLocaleString('en-IN');
+  const p = PLANS[bhk], sq = l => nf(l.reduce((s, r) => s + r.w * r.d, 0));
   return (
     <div className="planfacts">
       <dl><div><dt>Carpet</dt><dd className="num">{sq(p.rooms.filter(r => !r.open))} sq ft</dd></div><div><dt>Balconies</dt><dd className="num">{sq(p.rooms.filter(r => r.open))} sq ft</dd></div><div><dt>Super built-up</dt><dd className="num">{p.area.toLocaleString('en-IN')} sq ft</dd></div></dl>

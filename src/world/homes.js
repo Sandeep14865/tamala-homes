@@ -61,7 +61,14 @@ class Room {
   constructor(m, x, y, z, w, rnd, lite) { Object.assign(this, { m, ox: x, oy: y, oz: z, w, rnd, lite }); m.at(x, z, 0, y); }
   of(list) { return list[Math.floor(this.rnd() * list.length)]; }
   // a box seen from the front: nobody ever sees its back
-  box(c, x0, y0, z0, x1, y1, z1, kind = 0) { const m = this.m; m.ink(c, kind); if (this.lite) { if (y1 < 2) m.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]); m.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); return this; } m.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]).quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]).quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]).quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); return this; }
+  box(c, x0, y0, z0, x1, y1, z1, kind = 0) {
+    const { m, ox, oy, oz, lite } = this, W = x1 - x0, H = y1 - y0, D = z1 - z0, w = Math.abs(W), h = Math.abs(H), d = Math.abs(D), sx = Math.sign(W), sy = Math.sign(H), sz = Math.sign(D);
+    const X0 = ox + x0, X1 = ox + x1, Y0 = oy + y0, Y1 = oy + y1, Z0 = oz + z0, Z1 = oz + z1; m.ink(c, kind);
+    if (!lite || y1 < 2) m.four(X0, Y1, Z1, X1, Y1, Z1, X1, Y1, Z0, X0, Y1, Z0, 0, 127 * sx * sz, 0, 0, w, 0, d, 1, 1);
+    m.four(X0, Y0, Z1, X1, Y0, Z1, X1, Y1, Z1, X0, Y1, Z1, 0, 0, 127 * sx * sy, 0, w, 0, h, 1, 1); if (lite) return this;
+    m.four(X1, Y0, Z1, X1, Y0, Z0, X1, Y1, Z0, X1, Y1, Z1, 127 * sz * sy, 0, 0, 0, d, 0, h, 1, 1);
+    m.four(X0, Y0, Z0, X0, Y0, Z1, X0, Y1, Z1, X0, Y1, Z0, -127 * sz * sy, 0, 0, 0, d, 0, h, 1, 1); return this;
+  }
   flat(c, x0, y0, x1, y1, z, kind = 0) { this.m.ink(c, kind).quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]); return this; }
   who(x, z, yaw, o = {}) {
     if (this.lite) { const m = this.m, k = o.s || 1, y = (o.y || 0) + (o.sit ? 0.42 : 0); m.ink(o.cloth || this.of(CLOTH)).cyl(x, y, z, 0.2 * k, (o.sit ? 0.62 : 1.42) * k, { seg: 5, r1: 0.14 * k, cap: false }).ink(this.of(SKIN)).ball(x, y + (o.sit ? 0.78 : 1.6) * k, z, 0.15 * k, { seg: 5, rings: 3 }); return this; }

@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useInView } from 'framer-motion';
 import { Link, Arrow } from './lib.jsx';
 import { Wall } from './components.jsx';
-import { MAP, PROJECTS, UNIT_TYPES, flatsFor } from './data.js';
+import { MAP, PROJECTS, UNIT_TYPES, flatsFor, nf } from './data.js';
 import { PAGES, ORDER, AMENITIES, ALSO } from './content.js';
 
 // a flat, the gap to the next one, a tower four flats wide, the ground between two towers; every project is drawn at the same scale
@@ -23,7 +23,7 @@ const ROWS = [
   ['Status', (k, i) => <span className={`state state--${i}`}>{PAGES[k].status}</span>],
   ['Handover', k => ({ arundelpet: 'Ready now', gorantla: 'Allotments from February 2027' }[k] || fact(k, 'Handover'))],
   ['Towers', k => fact(k, 'Towers') || `1, ${fact(k, 'Tower').toLowerCase()}`],
-  ...[2, 3].map(b => UNIT_TYPES.find(u => u.bhk === b)).map(u => [`${u.bhk} BHK, ${u.area.toLocaleString('en-IN')} sq ft`, k => { const n = left(k, u.bhk); return n ? <><b className="num">{n}</b> available</> : 'None left'; }]),
+  ...[2, 3].map(b => UNIT_TYPES.find(u => u.bhk === b)).map(u => [`${u.bhk} BHK, ${nf(u.area)} sq ft`, k => { const n = left(k, u.bhk); return n ? <><b className="num">{n}</b> available</> : 'None left'; }]),
   ['Drive to the railway station', k => `${MAP.landmarks[0].min[k]} minutes`],
   ['Amenities', k => { const l = [...AMENITIES.map(m => [m[0], m[4]]), ...ALSO].filter(m => m[1].includes(k)).map(m => m[0].replace("Children's play", 'Play').toLowerCase()).join(', '); return l[0].toUpperCase() + l.slice(1); }],
 ];

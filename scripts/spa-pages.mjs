@@ -9,11 +9,15 @@ import { PAGES, ORDER, LEGAL } from '../src/content.js';
 const dist = resolve(import.meta.dirname, '../dist');
 const SITE = (process.env.SITE_URL || 'https://sandeep14865.github.io/tamala-homes').replace(/\/+$/, '');
 let html = readFileSync(resolve(dist, 'index.html'), 'utf8');
-// the letters and the model's code are asked for at once, side by side with the page's own code, not after it
-const base = (html.match(/(?:src|href)="([^"]*)\/_app\//) || [, ''])[1], app = readdirSync(resolve(dist, '_app'));
-const font = app.find(f => /^anek-latin-latin-standard.*\.woff2$/.test(f)), boot = app.find(f => /^boot-.*\.js$/.test(f));
-if (!font || !boot) throw new Error('spa-pages: the font or the model is missing from dist/_app');
-html = html.replace('</head>', `<link rel="preload" as="font" type="font/woff2" crossorigin href="${base}/_app/${font}">\n<link rel="modulepreload" href="${base}/_app/${boot}">\n</head>`);
+// the letters, the model's code and the pages' code are asked for at once, side by side, not one after the other; and the thread that works
+// out the model is started by the first lines of the page (doorstep.js), which need its name
+const base = (html.match(/(?:src|href)="([^"]*)\/_app\//) || [, ''])[1], app = readdirSync(resolve(dist, '_app')), file = re => app.find(f => re.test(f));
+const font = file(/^anek-latin-latin-standard.*\.woff2$/), boot = file(/^boot-.*\.js$/), pages = file(/^pages-.*\.js$/), parts = file(/^parts\.worker-.*\.js$/);
+if (!font || !boot || !pages || !parts || !html.includes('%PARTS%')) throw new Error('spa-pages: the font, the model, the pages or the thread is missing from dist/_app');
+// what those two bring along themselves
+const code = [...new Set([boot, pages].flatMap(f => [f, ...[...readFileSync(resolve(dist, '_app', f), 'utf8').matchAll(/from\s*"\.\/([\w.-]+\.js)"/g)].map(m => m[1])]))].filter(f => !html.includes(f));
+html = html.replace('%PARTS%', `${base}/_app/${parts}`);
+html = html.replace('</head>', `<link rel="preload" as="font" type="font/woff2" crossorigin href="${base}/_app/${font}">\n${code.map(f => `<link rel="modulepreload" href="${base}/_app/${f}">`).join('\n')}\n</head>`);
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 const HOME = {

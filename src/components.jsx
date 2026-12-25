@@ -2,7 +2,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { Link, BASE, Arrow, tick, srcSet } from './lib.jsx';
-import { Muggu, PLAZA, SMALL, Te, useStage } from './World.jsx';
+import { Muggu, Te, useStage } from './World.jsx';
+import { PLAZA, SMALL } from './world/muggu.js';
 import { stage } from './world/stage.js';
 import { CONTACT } from './data.js';
 import { PAGES, ORDER, HOURS } from './content.js';

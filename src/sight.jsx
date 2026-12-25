@@ -7,7 +7,7 @@ import { Signs } from './signs.jsx';
 import { wa } from './components.jsx';
 import { stage } from './world/stage.js';
 import { AT, PIN, HOME } from './world/places.js';
-import { PROJECTS, STATUS, LOOKS, MAP, flatsFor } from './data.js';
+import { PROJECTS, STATUS, LOOKS, MAP, flatsFor, nf } from './data.js';
 import { PAGES, ORDER } from './content.js';
 import { list } from './plan.js';
 
@@ -61,7 +61,7 @@ export function Sight({ page, flat }) {
         <div className="flat" aria-live="polite">
           <div className="flat__head"><h3>{name}</h3><b className={`chip chip--${f.status}`}>{STATUS[f.status].label}</b></div>
           <p>{say}{at.floor > top && ` Tower ${proj.towers[at.tower]} has reached floor ${top} so far.`}</p>
-          {f.status === 'available' ? <a className="btn btn--wide" target="_blank" rel="noopener" href={wa(`Hello Tamala Homes, I'm interested in ${name} at Tamala ${page.short} (${f.bhk} BHK, ${f.area.toLocaleString('en-IN')} sq ft). Please share the price and a time to see it.`)}>Ask about {code} on WhatsApp<Arrow /></a> : <a className="btn btn--wide btn--quiet" href="#availability">See which flats are available</a>}
+          {f.status === 'available' ? <a className="btn btn--wide" target="_blank" rel="noopener" href={wa(`Hello Tamala Homes, I'm interested in ${name} at Tamala ${page.short} (${f.bhk} BHK, ${nf(f.area)} sq ft). Please share the price and a time to see it.`)}>Ask about {code} on WhatsApp<Arrow /></a> : <a className="btn btn--wide btn--quiet" href="#availability">See which flats are available</a>}
         </div>
         <p className="avail__hint">{live ? 'Drag the picture to look around. ' : ''}The town is our model, not a survey.</p>
       </div></div>

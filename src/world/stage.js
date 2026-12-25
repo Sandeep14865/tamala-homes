@@ -8,11 +8,11 @@ import { scrollToY } from '../smooth.js';
 const now = new Date();
 const subs = new Set(), frames = new Set();
 export const stage = {
-  now, day: dayOf(now), state: 'idle', progress: 0, view: null, calm: false, tall: false,
+  now, day: dayOf(now), state: 'idle', view: null, calm: false, tall: false,
   study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, bhk: 0, near: false }, sight: { key: null, tower: 0, floor: 1, side: 'W', unit: 'A', turn: 0 }, finish: { part: null, floor: 0, counter: 0, fittings: 0 }, ask: 0, high: null, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
   on(f) { subs.add(f); return () => subs.delete(f); }, onFrame(f) { frames.add(f); return () => frames.delete(f); },
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
-  out: { hour: 7, night: 0 }, engine: null, opened: false,
+  out: { hour: 7, night: 0 }, engine: null, opened: false, entered: false, late: false,   // opened: the camera has left the ground; entered: the loader is going, the first words come
 };
 if (import.meta.env.DEV) window.__stage = Object.assign(stage, { direct, sample });   // for the scripts that photograph and test the page
 const num = v => { if (typeof v !== 'string') return v; const k = v[0], d = stage.day; return (k === 'r' ? d.rise : k === 'n' ? d.noon : d.set) + (parseFloat(v.slice(1)) || 0); };
@@ -36,7 +36,12 @@ function curve(x, v) {
 const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5, mid: 0, sight: 0, fin: 0 };
 const KEYS = Object.keys(REST);
 let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
-export function direct(make, key) { script = make; stage.key = key; curves = kept = null; bar = null; measure(); }   // bar: a new page has a new bar, still without its colour
+export function direct(make, key) {
+  script = make; stage.key = key; curves = kept = null; bar = null;   // bar: a new page has a new bar, still without its colour
+  // the page a visitor arrives on gets the colours of its first scene before it is laid out, or all of it would be styled twice
+  if (dark === null) { const h = num(make(stage.tall)[0].hour ?? REST.hour); paint(h, 0, lightAt(now, h, stage.day)); if (!location.hash) root.toggleAttribute('data-top', atTop = true); }
+  measure();
+}
 const root = document.documentElement;
 // how far to the right the words of a scene reach: by the letters themselves, not by their boxes
 const letters = document.createRange();
@@ -123,7 +128,7 @@ function loop(t) {
   const p = sample(at); stage.view = p;
   if (drift) { const f = Math.exp(-dt / 0.22); let any = 0; for (const k of KEYS) { drift[k] *= f; any = Math.max(any, Math.abs(drift[k])); if (k === 'w') p.w *= Math.exp(drift.w); else p[k] += drift[k]; } if (any < 1e-3 || stage.calm) drift = null; }
   let hour = p.hour;
-  if (stage.engine && (!hidden || !stage.opened)) hour = stage.engine.frame(p, hour, dt, t / 1000);
+  if (stage.engine && stage.opened && !hidden) hour = stage.engine.frame(p, hour, dt, t / 1000);
   const L = lightAt(stage.now, hour, stage.day); stage.out.hour = hour; stage.out.night = L.night;
   paint(hour, L.night, L); frames.forEach(f => f(stage.out, p));
 }

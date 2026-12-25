@@ -21,8 +21,10 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 
 | File | What it holds |
 |---|---|
-| `src/App.jsx` | Router: one model behind every page, the loader, the nav, the pages over it |
-| `src/World.jsx` | The canvas, the loader (the muggu), and the stills that stand in where WebGL is missing |
+| `src/doorstep.js`, `scripts/doorstep.mjs` | **The loader**: the muggu drawn line by line and the Telugu word. Written into `index.html`, so it shows with the first bytes; it also starts the thread that works out the model |
+| `src/main.jsx`, `src/opening.js`, `src/pages.jsx` | From the loader into the town: starts the model, sends for the pages, closes the drawing, hands over to the camera |
+| `src/App.jsx` | Router: the nav, and the pages over the one model |
+| `src/World.jsx` | The muggu and the Telugu words as drawings, and the stills that stand in where WebGL is missing |
 | `src/scripts.js` | **The camera's script for each page**: a list of shots |
 | `src/beats.jsx` | `Beat` (a tall section that holds one screen while the camera moves), `Show` (words on stage from one point to another) |
 | `src/Home.jsx`, `src/Project.jsx`, `src/Legal.jsx` | The pages |
@@ -39,7 +41,8 @@ React 18 single-page app built with Vite 6 (plain JSX, no TypeScript), three.js 
 | `src/content.js`, `src/data.js` | Page copy, the four stages (`STAGES`), the overview table (`details()`), the common questions (`QUESTIONS`); flats, plans, drive times, contacts |
 | `src/world/stage.js` | The director: turns the scroll into one set of values a frame, and colours the page (`--sky`, `data-sky`) |
 | `src/world/sun.js` | The light of every hour: where the sun stands, and the colours of sky, haze and page |
-| `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain); the one plaster shader |
+| `src/world/boot.js`, `engine.js`, `materials.js` | Starts and draws the model; the renderer (shadows, glow, tilt-shift, grain) and what is drawn when; the one plaster shader |
+| `src/world/parts.js`, `parts.worker.js`, `shape.js` | The model worked out as numbers in a thread of its own; the numbers as geometry for three.js |
 | `src/world/homes.js` | The house that is the name: letters cut into floors, rooms and balconies; twice the floors and simpler rooms on a tall screen |
 | `src/world/city.js`, `towers.js`, `garden.js`, `flora.js`, `flat.js`, `balcony.js`, `model.js` | What else is built: the town, our towers, Gorantla's garden, trees, sky and lamps, a furnished flat, the balcony you stand on, all of it together |
 | `src/world/swatches.js` | Draws the small samples of the finishes with the same shader code (only for `pictures.mjs finishes`) |
@@ -69,9 +72,26 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 - **It never depends on the model.** With no WebGL the stills stand in, with less motion the camera holds still at each scene and views change by a fade, and every fact is in the page as words. New scenes need all three: a picture in `scripts/pictures.mjs` and `still()` in `World.jsx`, a shot that is not `pass`, and the facts as words.
 - **Keyboard and screen readers work everywhere.** Anything you click is a real `<button>` or link. Tabbing to a control inside a scene brings the page to the point where it is on stage (`Beat` does this). Layers that cover the page (phone menu, photo viewer) use `useFocusTrap`. Groups that swap a view are real tabs or radio buttons. Style state from `aria-selected` / `aria-pressed`.
 - **Phones are first-class.** "Tall" means one thing everywhere: width over height under 0.92 (`stage.tall`, and `max-aspect-ratio: 92/100` in the CSS). A phone on its side gets the wide layout in small, not the phone layout. The end of `styles.css` holds the sizes down: short, narrow, sideways. Turning the phone keeps the visitor's place in the day.
-- **It goes easy on the machine.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`), and draws every other frame once nobody has touched the page for 20 seconds. three.js and the model load after the page. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
+- **It goes easy on the machine.** The model has three levels of detail and a governor that lowers its sharpness when frames come late (`TIERS` in `engine.js`, `boot.js`), and draws every other frame once nobody has touched the page for 20 seconds. The model is worked out in a thread of its own, so the page never waits for it. Photos go through `srcSet()` with a `sizes` that matches the slot; the film plays only on screen.
 - **Each page has its own title and link preview** (`scripts/spa-pages.mjs`). A new route goes in its list.
 - **Copy:** plain and specific, only facts we have, no em dashes. Numbers in plans add up: carpet area is worked out from the drawn rooms, balconies apart.
+
+## The opening, and how it stays fast
+
+The client likes the loader and asked for it to be fast (Dec 26, 2026). On a first visit the drawing used to stand still for more than two seconds in all, and the headline came after six; now the lines close after 1.2 seconds on a laptop and the headline is up before two. What happens, in this order:
+
+1. The first bytes of the page hold the loader, so it shows before any other file has come. A worker draws the lines on the canvas, where nothing the page does can make them stutter. A second worker starts on the numbers of the model.
+2. `opening.js` starts the model. As soon as the graphics chip has its first programs to prepare, the page is built, so the two happen side by side.
+3. The first picture stands: the lines close, the loader fades, the camera lifts off the same muggu on the ground.
+4. While the camera rises, what the first picture did without comes in piece by piece (`E.late` in `model.js`). After that the flat and the balcony are made and drawn once unseen, one step at a time, while the visitor is not scrolling (`later` in `model.js`, `E.once` in `engine.js`).
+
+What to know before changing any of it:
+
+- **Shader programs are what costs time.** The first stroke of each one stops the whole screen, on an M1 for 40 to 160 milliseconds. So there are few: one for everything outdoors (`plaster`), one for the open house (`rooms`), one for the flat and the balcony (`inner`), one for all passes over the screen (`SCREEN` in `engine.js`). What differs between two things is told by a uniform or an attribute, never by a new `define`, a new `side` or a new material class.
+- **The mirror's target has as many samples as the main one** (`tier.msaa`). With another number the chip prepares every program a second time.
+- **Something new in the model** uses a paint that is there already. If the first second does without it, it goes to `E.late`; if it belongs further down the page, to `later`.
+- **Heavy sums stay off the page's thread** (`parts.js`), and nothing is painted with the canvas's own blur: the soft shadows on the flat's floor took half a second that way; worked out directly they take less than a twentieth of one (`flat.js`).
+- **Measure as a first visitor.** Browser and system keep prepared programs, so a second visit always looks fast. Put something random in every shader's text before timing (a wrapped `shaderSource` does it), and measure alone.
 
 ## Adding a section
 
@@ -100,7 +120,7 @@ A new piece of furniture goes in `ITEMS` in `flat.js`; a plan is changed in `PLA
 - **Enquiries go through WhatsApp:** the visit form and "Ask about 6D on WhatsApp" open a filled-in message; email is only a fallback.
 - **Status is a ring:** full with a tick for ready, part full for under construction, empty for launching soon.
 
-Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings), `before-revamp-4` (the name lying on the ground at sunrise, the sun slider) `before-revamp-5` (before the balcony view, the finishes and the comparison) and `before-revamp-6` (before the phone bar, location second on project pages, the new four stages and the common questions).
+Earlier looks are one step away: tags `before-fast-loader` (the same look with the slow opening), `before-revamp`, `before-revamp-2`, `before-revamp-3` (the film-in-letters home page with serif headings), `before-revamp-4` (the name lying on the ground at sunrise, the sun slider) `before-revamp-5` (before the balcony view, the finishes and the comparison) and `before-revamp-6` (before the phone bar, location second on project pages, the new four stages and the common questions).
 
 ## How to check a change
 
@@ -109,4 +129,5 @@ Earlier looks are one step away: tags `before-revamp`, `before-revamp-2`, `befor
 3. Scroll right through, including a fast flick and a jump with End; one still frame doesn't show motion problems. Then again with less motion switched on.
 4. Tab through what you changed.
 5. Before a risky experiment, tag the current commit so going back is one step.
-6. After pushing, confirm the Pages run passed (`gh run list -L1`) and the change is in the live page.
+6. After a change to the model, a shader or the loader: time the opening as a first visitor, before and after (see "The opening").
+7. After pushing, confirm the Pages run passed (`gh run list -L1`) and the change is in the live page.
