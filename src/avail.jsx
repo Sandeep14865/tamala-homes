@@ -1,6 +1,6 @@
-// Availability: every flat of a project on one small board, in the order they stand in the tower, and on the model behind it.
-// What can still be bought is yellow on both. A taken flat can be looked at too: it is struck through on the board, hatched on
-// the tower, says that it is taken, and offers the nearest ones that are not.
+// Availability: every flat of a project on one small board, in the order they stand in the tower. What can still be bought is yellow
+// there. The tower behind it stays dark but for the flat somebody picked: its lights come on if it is available, and it turns red if
+// it is booked or sold. A taken flat says so, and offers the nearest ones that are not.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Arrow, project as coast, tick } from './lib.jsx';
 import { useStage } from './World.jsx';
@@ -12,21 +12,27 @@ import { PAGES, ORDER } from './content.js';
 const UNITS = UNIT_TYPES.map(u => u.code), open = x => x.status === 'available';
 // which way the model turns to show a flat's side of the tower
 const SIDE = { A: -128, B: -34, C: 136, D: 30 };
+// the flat that is picked when somebody arrives is the one light on the tower: in the middle of the picture, and high enough for a view
+// from its balcony, which comes next. Tower, floor
+const FIRST = { 'amaravati-road': ['B', 6], gorantla: ['B', 9] };
 
 export function Availability({ page, onPick }) {
   const proj = PROJECTS[page.key], many = proj.towers.length > 1, live = useStage(s => s.state) === 'live';
   const flats = useMemo(() => flatsFor(page.key), [page.key]), byId = useMemo(() => new Map(flats.map((f, i) => [f.id, [f, i]])), [flats]);
   // the size somebody chose on the first screen of the site comes along
   const ask = useRef(stage.ask || 0).current; useEffect(() => { stage.ask = 0; }, []);
-  const [id, setId] = useState(() => ([...flats].reverse().find(f => open(f) && f.bhk === (ask || 3)) || (ask ? flats.findLast(f => f.bhk === ask) : flats.find(open)) || flats[0]).id), [filter, setFilter] = useState(ask), [near, setNear] = useState(false);
+  const [id, setId] = useState(() => {
+    const [t, k] = FIRST[page.key] || [proj.towers[0], proj.floors], far = x => (x.tower === t ? 0 : 40) + Math.abs(x.floor - k) + ({ B: 0, D: 0.5 }[x.unit] ?? 6);   // B and D are the sides the camera sees
+    const best = list => [...list].sort((a, b) => far(a) - far(b))[0], size = flats.filter(x => !ask || x.bhk === ask); return (best(size.filter(open)) || best(size)).id;
+  }), [filter, setFilter] = useState(ask), [near, setNear] = useState(false);
   const [f, index] = byId.get(id), tag = useRef(null), drag = useRef(null), board = useRef(null), keyed = useRef(false);
   const left = b => flats.filter(x => open(x) && (!b || x.bhk === b)).length, area = x => nf(x.area);
   useEffect(() => { if (live) stage.engine.M.status.show(page.key, flats); }, [live, page.key, flats]);
-  useEffect(() => { stage.avail = { key: page.key, flat: f, index, bhk: filter, near }; }, [page.key, f, index, filter, near]);
+  useEffect(() => { stage.avail = { key: page.key, flat: f, index, near }; }, [page.key, f, index, near]);
   useEffect(() => { onPick && onPick(f); }, [f, onPick]);
   useEffect(() => { stage.spin = stage.spun = 0; return () => { stage.avail.near = false; }; }, [page.key]);
   // the chosen flat's own label, held to it as the tower turns
-  useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 ? 1 : 0; if (on < 0.7) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${(Math.max(stage.tall ? 116 : 122, q[1]) - slid('avail')).toFixed(1)}px)`; }); }, [live]);
+  useEffect(() => { if (!live) return; return stage.engine.label(() => { const el = tag.current; if (!el) return; const on = stage.view ? stage.view.avail : 0; el.style.opacity = on > 0.7 && stage.avail.flat ? 1 : 0; if (on < 0.7 || !stage.avail.flat) return; const a = stage.avail, c = stage.engine.M.status.cell(a.key, a.flat.towerIndex, a.flat.floor, a.flat.unit), q = stage.engine.where([c.x, c.y + c.h / 2, c.z]); if (q) el.style.transform = `translate(${Math.min(innerWidth - 84, Math.max(84, q[0])).toFixed(1)}px, ${(Math.max(stage.tall ? 116 : 122, q[1]) - slid('avail')).toFixed(1)}px)`; }); }, [live]);
 
   const face = x => { let d = (SIDE[x.unit] + 30 - stage.spin) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; stage.spin += d; };
   const show = (x, turn = true) => { if (x.id !== id) tick(); setId(x.id); setNear(true); if (filter && x.bhk !== filter) setFilter(0); if (turn) face(x); };
@@ -76,7 +82,7 @@ export function Availability({ page, onPick }) {
             : rest.length ? <div className="instead"><p>{rest.length > 1 ? 'Nearest available' : 'Still available'}</p><div>{rest.map(x => <button key={x.id} type="button" onClick={() => show(x)}>{x.floor}{x.unit}{x.tower !== f.tower && <small>Tower {x.tower}</small>}</button>)}</div></div>
             : <p className="instead instead--none">Every {f.bhk} BHK flat here is taken.{other && <> <Link className="link" to={`/projects/${other[0]}#availability`}>{PAGES[other[0]].short} has {other[1]} available</Link></>}</p>}
         </div>
-        <p className="avail__hint">{live ? 'Lit windows are available. Tap any window, or drag the tower to turn it.' : 'Pick any flat on the board to see its size and side.'}</p>
+        <p className="avail__hint">{live ? 'Tap any flat. It lights up if it is available and turns red if it is not. Drag the tower to turn it.' : 'Pick any flat on the board to see its size and side.'}</p>
       </div></div>
     </>
   );

@@ -46,7 +46,7 @@ const ROOMS = ['living', 'kitchen', 'master', 'balcony'];
 const IN_PAGE = `(() => { const s = window.__stage, e = s.engine; if (!s.direct) return false;
   window.__look = async (shot, o) => {
     const d = await import('/src/data.js'); s.way = { from: o.from ?? 0, pick: -1 }; Object.assign(s.study, { plan: !!o.plan, room: null, look: false, over: null, bhk: o.bhk || 3 });
-    if (o.free) { e.M.status.show(o.free, d.flatsFor(o.free)); s.avail = { key: o.free, flat: null, index: -1, bhk: 0 }; }
+    if (o.free) { e.M.status.show(o.free, d.flatsFor(o.free), true); s.avail = { key: o.free, flat: null, index: -1 }; }   // on paper nobody can pick a flat: all that are available are lit
     s.direct(() => [{ beat: 'hero', t: 0, ...shot }], s.key);
   };
   // a flat on plain paper: everything but the flat is put away, the ground becomes the colour of the page, and nothing glows

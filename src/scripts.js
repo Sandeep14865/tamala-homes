@@ -74,11 +74,11 @@ export const home = tall => {
   ];
 };
 
-// a project's own page: its towers at an hour that suits them, the town it stands in, the same towers after dark with the available
-// flats lit, the flat with its rooms, a finished tower to walk through first, and the name at night
+// a project's own page: its towers at an hour that suits them, the town it stands in, the same towers at dusk with the picked
+// flat lit, the flat with its rooms, a finished tower to walk through first, and the name at night
 const HERO = {
   arundelpet: { a: { x: 62, y: 15, z: 34, yaw: -40, pitch: 9, w: 108, beside: [0.162, 0.16], hour: 'r1.5', r: 90 }, b: { yaw: -26, pitch: 13, w: 98, beside: [0.17, 0.182], hour: 'r2.2' }, night: { x: 62, y: 15, z: 34, w: 92, r: 80 }, tall: [57, 52, 60], hero: [0.8, 0.03], fit: [0.62, -0.025], visit: { yaw: [16, 4], avail: 0, w: 84 } },
-  'amaravati-road': { a: { x: 66, y: 23, z: -334, yaw: -44, pitch: 8, w: 168, beside: [0.226, 0.192], hour: 'n-1.6', r: 120, rest: 1 }, b: { yaw: -28, pitch: 12, w: 154, beside: [0.26, 0.247], hour: 'n-0.6' }, night: { x: 66, y: 22, z: -334, w: 138, r: 110 }, tall: [104, 95, 92], hero: [0.63, 0.04], fit: [0.55, 0], visit: { yaw: [-31, -20], avail: 0.75, w: 150 } },
+  'amaravati-road': { a: { x: 66, y: 23, z: -334, yaw: -44, pitch: 8, w: 168, beside: [0.226, 0.192], hour: 'n-1.6', r: 120, rest: 1 }, b: { yaw: -28, pitch: 12, w: 154, beside: [0.26, 0.247], hour: 'n-0.6' }, night: { x: 66, y: 22, z: -334, w: 138, r: 110 }, tall: [104, 95, 92], hero: [0.63, 0.04], fit: [0.55, 0], visit: { yaw: [-31, -20], avail: 0, w: 150 } },
   gorantla: { a: { x: -16, y: 22, z: -712, yaw: -30, pitch: 8, w: 206, beside: [0.34, 0.27], hour: 's-2', r: 150, build: 0, lines: 1 }, b: { yaw: -12, pitch: 11, w: 190, beside: [0.362, 0.342], hour: 's-0.9', build: 1, lines: 0, rise: 50 }, night: { x: -14, y: 25, z: -716, w: 226, r: 160 }, tall: [128, 118, 151], hero: [0.55, -0.005], fit: [0.42, -0.01], visit: { yaw: [24, 13], avail: 0, w: 112, x: -16, y: 24, r: 110 } },
 };
 export const project = key => tall => {
@@ -88,9 +88,9 @@ export const project = key => tall => {
     { beat: 'phero', t: 1, ...H.b, p: { w: H.tall[1], pitch: H.b.pitch + 3 } },
     // where it is: the whole town as it gets dark, and the ways through it from here
     { ...TOWN[0], cut: 1, t: 0.05, build: 1, lines: 0 }, { ...TOWN[1], hour: 's0.42' }, { ...TOWN[2], hour: 's0.5' },
-    // down to the towers after dark: a lit window is a flat still available
-    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, h: 0, fov: 32, way: 0, thick: 620, near: 1, hour: 's0.5', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
-    { beat: 'avail', t: 1, yaw: -26, hour: 's0.56', p: { yaw: -26 } },
+    // down to the towers at dusk, with no light on but that of the picked flat
+    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, h: 0, fov: 32, way: 0, thick: 620, near: 1, hour: 's0.26', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
+    { beat: 'avail', t: 1, yaw: -26, hour: 's0.32', p: { yaw: -26 } },
     // round the tower and onto the balcony of the picked flat (boot.js does the flying: sight is how far along it is)
     { beat: 'sight', t: 0, sight: 1, avail: 0, rest: 0, hour: 's0.36', sx: 0.17, sy: 0, r: 150, p: { sx: 0, fit: ['.tool--sight', 0.1, 0] } },
     { beat: 'sight', t: 1, hour: 's0.44' },

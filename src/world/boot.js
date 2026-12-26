@@ -150,7 +150,7 @@ export async function boot(canvas, gl, told) {
     if (stage.study.bhk !== shown.bhk) { shown.bhk = stage.study.bhk; M.makeFlat(shown.bhk); for (const k in M.flats) { const on = +k === shown.bhk; M.flats[k].group.visible = on; M.flats[k].twins.forEach(t => { t.visible = on; }); } }
     mine += ((stage.booked ? 1 : 0) - mine) * (1 - Math.exp(-dt / 0.35)); M.mine.visible = mine > 0.02; M.mine.scale.setScalar(0.6 + 0.4 * mine);
 
-    M.status.set(p.avail, stage.avail.flat, stage.avail.index, stage.avail.bhk);
+    M.status.set(p.avail, stage.avail.flat, stage.avail.index, stage.calm ? 1 : dt); U.uQuiet.value = clamp((p.avail - 0.1) / 0.8);
     const F = M.flats[stage.study.bhk], tint = stage.study.over || stage.study.room, room = p.study > 0.3 && p.fin < 0.3 && F && tint && F.rooms.find(r => r.id === tint); M.mark.visible = !!room; if (room) { const b = F.box(room); M.mark.position.x = b.x; M.mark.position.z = b.z; M.mark.scale.set(b.w, b.d, 1); } if (F) F.swing.visible = planK > 0.6;
 
     /* shadows: drawn again only when the sun, the view or the building has moved; every third frame for traffic. With the

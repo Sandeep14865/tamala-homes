@@ -1,5 +1,5 @@
 // One project. Plain walls carry the words and the photographs; between them wide openings look onto the live model: the towers in
-// daylight, the town with the ways to the places people go, the towers after dark, where a lit window is a flat still available, the
+// daylight, the town with the ways to the places people go, the towers at dusk, where the flat you pick lights up or turns red, the
 // view from a balcony, one flat with its rooms and finishes, and, while this one is going up, the finished tower to walk through first.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

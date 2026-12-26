@@ -125,7 +125,8 @@ export async function buildParts({ dense = 1, step = async () => {} } = {}) {
   // two cranes that come with the work and leave with it
   out.cranes = [[-41, -738, 57, 0.5], [9, -736, 60, 2.4]].map(([x, z, h, turn]) => { const mast = new Mesher(5000), jib = new Mesher(6000); mast.at(0, 0); crane(mast, jib, h, 6); return { x, z, h, turn, mast: mast.pack(), jib: jib.pack() }; });
   // the two panels that let the flat through
-  const panels = new Mesher(3000); tower(panels, { x: 0, z: 0, floors: GF, seed: 11, when: (p, f) => (f === FLAT_FLOOR && ['wall', 'glass', 'trim', 'green'].includes(p) ? WHEN(0)(p, f) : null), open: (f, side, s) => !flatHere(f, side, s) }); out.hatch = panels.pack(true);
+  const panels = new Mesher(3000), front = []; tower(panels, { x: 0, z: 0, floors: GF, seed: 11, panes: front, when: (p, f) => (f === FLAT_FLOOR && ['wall', 'glass', 'trim', 'green'].includes(p) ? WHEN(0)(p, f) : null), open: (f, side, s) => !flatHere(f, side, s) }); out.hatch = panels.pack(true);
+  for (const w of front) panes.gorantla[0].push({ ...w, q: w.q.map(([x, y, z]) => [x + GOR[0][0], y, z + GOR[0][1]]) });   // its windows belong to that flat like any other's
   await step();
 
   /* ---- trees, palms, lamps ---- */

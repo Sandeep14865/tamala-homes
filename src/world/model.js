@@ -77,21 +77,24 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   const ways = new Mesh(wg, new ShaderMaterial({ uniforms: { ...U, ...way }, side: DoubleSide, transparent: true, depthWrite: false, vertexShader: 'attribute vec4 q; varying vec4 vQ; void main() { vQ = q; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec4 vQ; uniform float uWay, uFromP, uPick, uGrow, uTime; void main() { float h = floor(vQ.z / 10. + .01), k = vQ.z - h * 10.; if (abs(h - uFromP) > .5 || uWay < .01) discard; float on = abs(k - uPick) < .5 ? 1. : (uPick < -.5 ? .62 : .2); float t = vQ.x / vQ.w; if (t > uGrow * 1.02) discard; float run = .55 + .45 * smoothstep(.25, 0., abs(fract(vQ.x / 46. - uTime * .55) - .5) - .12); float e = 1. - smoothstep(.55, 1., abs(vQ.y)); gl_FragColor = vec4(mix(vec3(1., .72, .24), vec3(1., .9, .66), run), e * on * run * uWay); }' }));
   ways.frustumCulled = false; ways.renderOrder = 6; E.scene.add(ways); E.late(ways);
-  /* ---- availability: every window of a project in the colour of its flat's status; lit means it can still be bought ---- */
+  /* ---- availability: the towers stand there with their own lights out (uQuiet), and only the chosen flat is marked. One that can still be bought gets its
+     lights switched on, room after room. One that is booked or sold turns red ---- */
   const TWR = { arundelpet: [[ax + 4, az, 8]], 'amaravati-road': [[bx - 23, bz - 4, 12], [bx + 25, bz - 4, 12]], gorantla: GOR.map(q => [...q, GF]) };
-  const st = { uSt: { value: 0 }, uSel: { value: -1 }, uBhk: { value: 0 } }; let stMesh = null, stKey = null;
+  // uLit: the chosen flat and the last few before it, whose lights are still going out: which one, and how far on. uAll: every flat that is available, for print
+  const st = { uLit: { value: [0, 1, 2, 3].map(() => new Vector4(-1, 0, 0, 0)) }, uAll: { value: 0 } }; let stMesh = null, stKey = null;
   const stMat = new ShaderMaterial({ uniforms: { ...U, ...st }, side: DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute vec4 f; varying vec4 vF; varying vec2 vQ; void main() { vF = f; vQ = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec4 vF; varying vec2 vQ; uniform float uSt, uSel, uBhk; void main() {
-      float on = uBhk < 1. || abs(vF.z - uBhk) < .5 ? 1. : 0., me = abs(vF.x - uSel) < .5 ? 1. : 0., r = fract(vF.w * 7.31); bool free = vF.y < .5, booked = vF.y < 1.5;
-      vec3 c = free ? mix(vec3(.98, .68, .25), vec3(.98, .8, .46), r) : booked ? vec3(.36, .17, .1) : vec3(.075, .13, .12); float gl = free ? .5 : booked ? .05 : 0.;
-      c *= .82 + .18 * smoothstep(0., .5, vQ.y); c = mix(vec3(.07, .12, .11), c, max(on, me)); gl *= max(on, me);
-      // the chosen flat: a free one burns brighter, a taken one is marked in the colour of its tag and never looks lit
-      c = mix(c, free ? vec3(1., .93, .72) : booked ? vec3(.8, .39, .24) : vec3(.71, .24, .18), me * (free ? .7 : .92)); gl = free ? mix(gl, 1., me * .7) : gl;
-      gl_FragColor = vec4(c, uSt > .5 ? gl : uSt * gl); }` });
+    fragmentShader: `varying vec4 vF; varying vec2 vQ; uniform vec4 uLit[4]; uniform float uAll; void main() {
+      bool taken = vF.y > .5; float r = fract(vF.w * 7.31), k = taken ? 0. : uAll; for (int i = 0; i < 4; i++) k = max(k, abs(vF.x - uLit[i].x) < .5 ? uLit[i].y : 0.);
+      k = smoothstep(r * .5, r * .5 + .5, k); if (k < .004) discard;
+      // a room with a lamp in it, curtains at the sides of the window and a bar down its middle; from far away only the light
+      vec2 w = fwidth(vQ); float near = smoothstep(.1, .03, max(w.x, w.y)), s = .1 + .13 * fract(r * 23.), side = max(smoothstep(s + .02, s - .02, vQ.x), smoothstep(.98 - s, 1.02 - s, vQ.x)) * near, fold = .5 + .5 * sin(vQ.x * 64. + r * 20.);
+      vec2 q = vQ - vec2(.5 + .36 * (fract(r * 41.) - .5), .84); float lamp = exp(-dot(q, q) * 2.6), room = mix(.6 + .46 * lamp, (.46 + .2 * fold) * (.74 + .4 * lamp), side) * (1. - .74 * near * smoothstep(.026, .018, abs(vQ.x - .5)));
+      vec3 c = (taken ? mix(vec3(.62, .05, .04), vec3(.93, .15, .1), lamp) : mix(vec3(.86, .5, .17), vec3(1., .84, .5), lamp)) * room;
+      gl_FragColor = vec4(mix(vec3(.06, .1, .1), c, k), k * (taken ? .34 : .46)); }` });
   stMat.blending = NoBlending; stMat.transparent = false;
-  // the frame round the chosen flat: bars that never get thinner than two pixels. A free flat stands in clear yellow; a taken one is
-  // hatched over in its own colour, the way a sold flat is struck out on a builder's sheet. What the tower hides shows faintly through it
-  const FRAME = { available: new Vector3(0.878, 0.647, 0.149), booked: new Vector3(0.851, 0.443, 0.29), sold: new Vector3(0.816, 0.282, 0.227) }, frame = { uBox: { value: new Vector3(1, 1, 1) }, uInk: { value: FRAME.available }, uTaken: { value: 0 } };
+  // the frame round the chosen flat: bars that never get thinner than two pixels. One that is available stands in clear yellow; a taken one in
+  // red, and hatched over, the way a sold flat is struck out on a builder's sheet. What the tower hides shows faintly through it
+  const YELLOW = new Vector3(0.878, 0.647, 0.149), RED = new Vector3(0.816, 0.212, 0.165), frame = { uBox: { value: new Vector3(1, 1, 1) }, uInk: { value: YELLOW }, uTaken: { value: 0 } };
   const frameMat = (uA, depthTest) => new ShaderMaterial({ uniforms: { ...frame, uA: { value: uA } }, ...CLEAR, depthTest, vertexShader: 'varying vec3 vO, vF; uniform vec3 uBox; void main() { vO = position * uBox; vF = abs(normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vO, vF; uniform vec3 uBox, uInk; uniform float uTaken, uA; void main() {
       vec2 p = vF.x > .5 ? vO.zy : vF.y > .5 ? vO.xz : vO.xy, h = .5 * (vF.x > .5 ? uBox.zy : vF.y > .5 ? uBox.xz : uBox.xy), e = h - abs(p); float px = max(fwidth(p.x), fwidth(p.y)) * 1.1, t = max(.2, px * 2.);
@@ -100,14 +103,21 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   const bg0 = new BoxGeometry(1, 1, 1), cage = new Group(); for (const [a, d, o] of [[0.34, false, 7], [1, true, 8]]) { const m = new Mesh(bg0, frameMat(a, d)); m.renderOrder = o; m.frustumCulled = false; cage.add(m); } cage.visible = false; E.scene.add(cage);
   const cellOf = (key, tower, floor, unit) => { const [x, z] = TWR[key][tower], w = TW / 2 + 1.6, d = TD / 2 + 1.6; return { x: x + (unit < 'C' ? -1 : 1) * (w / 2 + 0.35), y: STILT + (floor - 0.5) * FH - 0.13, z: z + (unit === 'A' || unit === 'C' ? -1 : 1) * (d / 2 + 0.35), w, h: FH + 0.1, d, tx: x, tz: z }; };
   const status = {
-    show(key, flats) {
-      if (stKey === key) return; if (stMesh) { E.scene.remove(stMesh); stMesh.geometry.dispose(); } stKey = key;
+    show(key, flats, all = false) {
+      st.uAll.value = all ? 1 : 0; if (stKey === key) return; if (stMesh) { E.scene.remove(stMesh); stMesh.geometry.dispose(); } stKey = key; for (const v of st.uLit.value) v.set(-1, 0, 0, 0);
       const code = { available: 0, booked: 1, sold: 2 }, at = new Map(flats.map((f, i) => [`${f.towerIndex}-${f.floor}-${f.unit}`, [f, i]])), pos = [], fa = [], uv = [], ix = [];
       N.panes[key].forEach((w, t) => w.floor.forEach((floor, n) => { const [f, i] = at.get(`${t}-${floor}-${String.fromCharCode(w.unit[n])}`) || []; if (!f) return; const b = pos.length / 3; for (let j = 0; j < 4; j++) { const c = n * 12 + j * 3; pos.push(w.corners[c], w.corners[c + 1], w.corners[c + 2]); fa.push(i, code[f.status], f.bhk, n); uv.push(j === 1 || j === 2 ? 1 : 0, j > 1 ? 1 : 0); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }));
       const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('f', new BufferAttribute(new Float32Array(fa), 4)); geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); geo.setIndex(ix);
       stMesh = new Mesh(geo, stMat); stMesh.frustumCulled = false; stMesh.renderOrder = 1; E.scene.add(stMesh);
     },
-    set(on, flat, i, bhk) { if (stMesh) stMesh.visible = on > 0.3; st.uSt.value = on; st.uSel.value = i; st.uBhk.value = bhk; cage.visible = on > 0.6 && !!flat; if (flat && stKey) { const c = cellOf(stKey, flat.towerIndex, flat.floor, flat.unit); cage.position.set(c.x, c.y, c.z); cage.scale.set(c.w, c.h, c.d); frame.uBox.value.set(c.w, c.h, c.d); frame.uInk.value = FRAME[flat.status]; frame.uTaken.value = flat.status === 'available' ? 0 : 1; } },
+    // on: how far the scene is here. i: the chosen flat; its lights take half a second to come on, and those of the one before go out behind it
+    set(on, flat, i, dt) {
+      const L = st.uLit.value, now = on > 0.7 && flat ? i : -1; let any = on > 0.3 ? st.uAll.value : 0;
+      if (now >= 0 && !L.some(v => v.x === now)) L.reduce((a, b) => (b.y < a.y ? b : a)).set(now, 0, 0, 0);
+      for (const v of L) { v.y = Math.min(1, Math.max(0, v.y + (now >= 0 && v.x === now ? dt / 0.5 : -dt / 0.28))); any = Math.max(any, v.y); }
+      if (stMesh) stMesh.visible = any > 0; cage.visible = on > 0.6 && !!flat; if (!flat || !stKey) return;
+      const c = cellOf(stKey, flat.towerIndex, flat.floor, flat.unit), taken = flat.status !== 'available'; cage.position.set(c.x, c.y, c.z); cage.scale.set(c.w, c.h, c.d); frame.uBox.value.set(c.w, c.h, c.d); frame.uInk.value = taken ? RED : YELLOW; frame.uTaken.value = taken ? 1 : 0;
+    },
     cell: cellOf,
     // which flat a line of sight meets: the towers are boxes, so this is a small sum rather than a search through the model
     pick(o, d) { let best = null, near = 1e9; (TWR[stKey] || []).forEach(([x, z, floors], t) => { const lo = [x - TW / 2 - 1.6, STILT, z - TD / 2 - 1.6], hi = [x + TW / 2 + 1.6, topOf(floors), z + TD / 2 + 1.6]; let a = 0, b = 1e9; for (let i = 0; i < 3; i++) { let p = (lo[i] - o[i]) / d[i], q = (hi[i] - o[i]) / d[i]; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); } if (a > b || a > near) return; near = a; const px = o[0] + d[0] * (a + 0.4) - x, py = o[1] + d[1] * (a + 0.4), pz = o[2] + d[2] * (a + 0.4) - z; best = { tower: t, floor: Math.min(floors, Math.max(1, 1 + Math.floor((py - STILT) / FH))), unit: px < 0 ? (pz < 0 ? 'A' : 'B') : pz < 0 ? 'C' : 'D' }; }); return best; },

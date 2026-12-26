@@ -9,6 +9,7 @@ export const U = {
   uFog: { value: new Vector3(0.94, 0.95, 0.92) }, uGlow: { value: new Vector3(1, 0.97, 0.9) }, uTop: { value: new Vector3(0.7, 0.8, 0.8) },
   uHaze: { value: new Vector4(200, 900, 0, 1) },          // starts, thickness, ground mist, how much of it all
   uNight: { value: 0 }, uTime: { value: 0 }, uExpo: { value: 1 }, uWind: { value: 1 },
+  uQuiet: { value: 0 },   // how many of our towers' own windows are dark although it is evening: all of them (1) while somebody picks a flat
   uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) }, uFew: { value: new Vector2(64, 64) },   // uFew: the most samples a shadow may take (boot.js: fewer when the whole town is in view)
  
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
@@ -150,7 +151,7 @@ vec3 haze(vec3 c, vec3 p, float d, out float f) {
 const FRAG = /* glsl */`
 ${VARY}
 ${COMMON}
-uniform vec2 uRes; uniform sampler2D uMuggu; uniform vec4 uMugguAt;
+uniform vec2 uRes; uniform sampler2D uMuggu; uniform vec4 uMugguAt; uniform float uQuiet;
 #if defined(CITY) || defined(INDOOR)
 uniform float uLeaf;
 #define IS_LEAF (uLeaf > .5)
@@ -235,7 +236,8 @@ void main() {
     if (seed > .5) alb = mix(vec3(.92, .88, .78), alb, uNight); float tw = seed > .5 ? .62 + .38 * sin(uTime * 1.7 + vP.x * .9 + vP.z * 1.3) : 1.; emit = alb * uNight * (seed > .5 ? 5.5 : 3.2) * tw; glow = uNight * tw;
   } else if (kind == 5) {
     // a window of ours: glass by day, a lit room after dark (a = 1 + chance of being lit)
-    float on = smoothstep(.12 + .72 * fract(seed * 5.31), .2 + .72 * fract(seed * 5.31), uNight) * step(1. - vM.z / 255., fract(seed * 23.7));
+    float on = smoothstep(.12 + .72 * fract(seed * 5.31), .2 + .72 * fract(seed * 5.31), uNight) * step(1. - vM.z / 255., fract(seed * 23.7)), rq = fract(seed * 17.9);
+    on *= 1. - smoothstep(rq, rq + .08, uQuiet * 1.08);
     alb = mix(vec3(.05, .085, .078), alb, .1); rough = .08; float in1 = .72 + .28 * vnoise(vUv2 * 1.7 + seed * 40.);
     float dim = vM.w > .5 ? .34 : 1.; emit = mix(vec3(1., .5, .13), vec3(1., .72, .36), fract(seed * 11.3)) * on * in1 * (.62 + .5 * fract(seed * 3.9)) * dim; glow = on * .55 * dim;
   } else if (kind == 3) { rough = .06; alb = mix(alb, vec3(.06, .1, .09), .6); }
