@@ -80,6 +80,8 @@ a { color: inherit; text-decoration: none; } button { font: inherit; color: inhe
 /* --lap: how much of a screen a scene comes in before the one ahead of it has gone. Neither has words on stage there, and the empty part of the one lets clicks through to the other */
 .beat { position: relative; height: calc(var(--h) * 100vh); height: calc(var(--h) * 100svh); margin-top: calc(var(--lap, 0) * -100svh); pointer-events: none; } .beat__stick { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; } .beat__stop { position: absolute; left: 0; width: 1px; height: 1px; }
 .beat__stick > * { position: absolute; pointer-events: auto; }
+/* the first words of a project wait until the camera has lifted off the muggu, as those of the home page do (opening.js) */
+[data-beat="phero"] .beat__stick { transition: opacity .8s var(--ease); } :root:not([data-up]) [data-beat="phero"] .beat__stick { opacity: 0; }
 /* the first screen: the words stand on the water in front of the house, which is dark enough for them; its card is always a light one */
 .hero { inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; padding-bottom: clamp(24px, 4.6vh, 52px); color: var(--cream); }
 .hero::before { content: ""; position: absolute; inset: auto 0 0; height: 30svh; z-index: -1; pointer-events: none; background: radial-gradient(56% 100% at 14% 100%, rgb(10 24 28 / .74), rgb(10 24 28 / .5) 50%, transparent), linear-gradient(0deg, rgb(10 24 28 / .6), transparent 62%); }

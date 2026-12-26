@@ -41,8 +41,8 @@ function Finder() {
 }
 function Hero() {
   const ready = useReady(), calm = useReducedMotion(), first = useRef(!stage.opened).current;
-  // the words come while the camera is still rising on the first visit, sooner on the way back, and at once where nothing flies
-  const wait = calm || stage.state === 'none' ? 0 : first ? 0.2 : 1.2;
+  // on the first visit the words come when the name stands (ready); on the way back a little after the page, and at once where nothing flies
+  const wait = calm || stage.state === 'none' || first ? 0 : 1.2;
   const show = d => ({ initial: { opacity: 0, y: 26 }, animate: ready ? { opacity: 1, y: 0 } : {}, transition: { duration: 1, ease: EASE, delay: d } });
   return (
     <Beat id="hero" h={1.55} className="beat--hero" label="hero-h">

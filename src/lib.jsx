@@ -62,8 +62,8 @@ export function Link({ to, children, onClick, ...rest }) {
   );
 }
 
-/* ---------- the opening has finished: the first words wait for this ---------- */
-export const useReady = () => useSyncExternalStore(f => stage.on(f), () => stage.entered);
+/* ---------- the camera has lifted off the muggu, or there is no flight: the first words wait for this ---------- */
+export const useReady = () => useSyncExternalStore(f => stage.on(f), () => stage.risen);
 
 /* ---------- a number that counts up once ---------- */
 export function Counter({ to, suffix = '', duration = 1.6 }) {

@@ -3,8 +3,9 @@
 // out to lie on the ground of the model, and the camera lifts off it.
 import { stage, run } from './world/stage.js';
 
-// nobody waits longer than this (milliseconds) for the model: after it the page opens on a still of the same view, and the model comes in behind the words
-const LATE = 4200;
+// nobody waits longer than this (milliseconds) for the model: after it the page opens on a still of the same view, and the model comes in behind the words.
+// And the first words wait no longer than this for the camera, however slow the machine is
+const LATE = 4200, WORDS = 3500;
 
 // Gives back a promise: from then on nothing here waits for the processor, and the page can build itself (main.jsx)
 export function opening() {
@@ -16,10 +17,13 @@ export function opening() {
     if (stage.entered) return;
     const loader = document.querySelector('.loader'), E = stage.engine, gone = () => { loader.remove(); root.toggleAttribute('data-in', true); };
     if (E) (stage.calm || scrollY > 200 ? E.skip() : E.open());
-    stage.tell({ entered: true });
-    loader.animate([{ opacity: 0.999 }, { opacity: 0 }], { duration: stage.calm ? 250 : 480, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }).onfinish = gone; setTimeout(gone, 1200);
+    stage.tell({ entered: true, risen: !E || stage.calm || scrollY > 200 });   // with a flight, the first words wait until the camera is up (boot.js); without one they come now
+    setTimeout(() => { if (!stage.risen) stage.tell({ risen: true }); }, WORDS);
+    // the word of welcome goes first. Then the ground appears under the drawing, which seems to stay: the camera holds still for as long (LIE in boot.js)
+    loader.querySelector('svg').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    loader.animate([{ opacity: 0.999 }, { opacity: 0 }], { duration: stage.calm ? 250 : 520, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }).onfinish = gone; setTimeout(gone, 1200);
   };
-  const close = () => { door.shut(); door.closed.then(enter); };
+  const close = () => { door.shut(); door.closed.then(enter); }, up = stage.on(() => { if (stage.risen) { up(); root.toggleAttribute('data-up', true); } });   // data-up: for the words that wait in the CSS
   const off = stage.on(() => {
     if (stage.state !== 'live' && stage.state !== 'none') return;
     off(); if (stage.entered && stage.engine) stage.engine.skip(); else close();

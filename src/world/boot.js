@@ -19,8 +19,8 @@ const CHOOSE = {
   2: { floor: { at: [22.6, 9.6, 1.4], yaw: -20, pitch: 37, w: [9.6, 5.8], x: [16.3, -1], y: [18.6, 1] }, counter: { at: [28.4, 23.4, 2.4], yaw: -142, pitch: 35, w: [6.2, 4], x: [22.39, -1], y: [19.3, -1] }, fittings: { at: [8.8, 13.4, 2.7], yaw: 24, pitch: 32, w: [4.9, 3], x: [11.7, 1], y: [15.7, 1] } },
   3: { floor: { at: [25, 10.4, 1.4], yaw: -20, pitch: 37, w: [10.8, 6.4], x: [17.3, -1], y: [20.7, 1] }, counter: { at: [33, 26, 2.4], yaw: -142, pitch: 35, w: [6.4, 4.1], x: [26.3, -1], y: [21.3, -1] }, fittings: { at: [9.7, 14.2, 2.7], yaw: -16, pitch: 32, w: [5.1, 3.1], x: [6.3, -1], y: [17.7, 1] } },
 };
-// how long the camera takes from the muggu on the ground to the first view, in seconds
-const RISE = 2.7;
+// how long the camera takes from the muggu on the ground to the first view, in seconds; and how long it holds still before that, while the loader fades (opening.js)
+const RISE = 2.4, LIE = 0.38;
 const PARTS = ['floor', 'counter', 'fittings'], LASTS = [2.4, 1, 0.5], turned = v => ((v % 360) + 540) % 360 - 180;
 
 // the numbers the model is made of (parts.js): from the thread that is already working on them, or worked out here in small steps
@@ -38,9 +38,9 @@ export async function boot(canvas, gl, told) {
   sized(); addEventListener('resize', () => { clearTimeout(fit.t); fit.t = setTimeout(sized, 90); });
   const M = await buildModel(E, numbers(door), { dense: DENSE[tier], asked: told }); door.at(0.5);
   await E.survey(AREA, M.lamps, t => door.at(0.5 + 0.15 * t)); M.slide(0);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none' }); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none', risen: true }); });
 
-  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0;
+  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0;
   const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -53,11 +53,15 @@ export async function boot(canvas, gl, told) {
     for (const k of ALSO) now2[k] = p[k];
     for (const k of LOOK) pose[k] = p[k]; pose.hour = hour;
     if (blend < 1) { blend = Math.min(1, blend + dt / (stage.calm ? 0.01 : 1.9)); const e = ease(blend); for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(from.w), Math.log(p.w), e) + Math.sin(e * Math.PI) * 0.35) : mix(from[k], p[k], e); let dh = hour - from.hour; pose.hour = from.hour + dh * e; }
-    // the opening: straight above the muggu on the plaza, before dawn, then up and back until the name stands below
-    if (opening) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 0.9 : RISE));
+    // the opening: straight above the muggu on the plaza, before dawn, then up and back until the name stands below. The loader's drawing lies on this very
+    // muggu, line for line and in the same colour. While it fades nothing may move, or two would be seen; the lines take on the light of the place on the way up
+    if (opening && (lie += dt) > (stage.calm || scrollY > 40 ? 0 : LIE)) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 0.9 : RISE));
+    { const t = clamp((open - 0.05) / 0.5); U.uMugguAt.value.w = 1 - t * t * (3 - 2 * t); }
+    if (!stage.risen && open > (stage.tall ? 0.56 : 0.72)) stage.tell({ risen: true });   // the muggu has left the place where the words stand
     if (open < 1) {
-      const e = ease(open), size = stage.mugguPx || 400, W0 = (40 / size) * E.size2[0], a = { x: AT.plaza[0], y: 0, z: AT.plaza[1], yaw: 0, pitch: 89.4, w: W0, h: 0, fov: p.fov, sx: 0, sy: -(stage.mugguY || 0), tilt: 0, near: 0.95, thick: 900, mist: 0.2 };
-      for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(a.w), Math.log(pose.w), clamp(e * 1.02))) : mix(a[k], pose[k], k === 'pitch' ? ease(clamp((open - 0.12) / 0.88)) : e);
+      const e = ease(open), size = stage.mugguPx || 400, W0 = (40 / size) * E.size2[0], a = { x: AT.plaza[0], y: 0, z: AT.plaza[1], yaw: 0, pitch: 89.9, w: W0, h: 0, fov: p.fov, sx: 0, sy: -(stage.mugguY || 0), tilt: 0, near: 0.95, thick: 900, mist: 0.2 };
+      const far = clamp((Math.hypot(pose.x - a.x, pose.z - a.z) - 120) / 500);   // a project stands a way off: the camera climbs on its way there, clear of the roofs
+      for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(a.w), Math.log(pose.w), clamp(e * 1.02)) + Math.sin(e * Math.PI) * far) : mix(a[k], pose[k], k === 'pitch' ? ease(clamp((open - 0.12) / 0.88)) : e);
       pose.yaw -= Math.sin(e * Math.PI) * 21;
       pose.hour = mix(stage.day.rise - 0.62, pose.hour, clamp((open - 0.1) / 0.9) ** 1.25);
     }
@@ -120,15 +124,15 @@ export async function boot(canvas, gl, told) {
     const [W, H] = E.size2, aspect = W / H, half = Math.tan((pose.fov * rad) / 2), d = Math.max(pose.w / (2 * half * aspect), stage.tall ? 0 : pose.w / 2.3 / (2 * half), pose.h / (2 * half));
     T.set(pose.x, pose.y, pose.z);
     // close to the O the camera flies straight through it: the pointer lets go of it, and what is right beside the lens is still drawn
-    const gate = clamp(1 - (Math.hypot(T.x + d * Math.cos(pose.pitch * rad) * Math.sin(pose.yaw * rad) - AT.gate[0], T.y + d * Math.sin(pose.pitch * rad) - AT.gate[1], T.z + d * Math.cos(pose.pitch * rad) * Math.cos(pose.yaw * rad) - AT.gate[2]) - 16) / 64), sway = stage.calm ? 0 : 1 - gate * gate * (3 - 2 * gate);
-    const lean = sway * (1 - 0.62 * pose.on), yaw = (pose.yaw + px * 1.9 * lean) * rad, pitch = clamp(pose.pitch - py * 1.1 * lean, Math.min(2, pose.pitch), 89.4) * rad; cam.fov = pose.fov; cam.position.set(T.x + d * Math.cos(pitch) * Math.sin(yaw), T.y + d * Math.sin(pitch), T.z + d * Math.cos(pitch) * Math.cos(yaw)); cam.lookAt(T);
+    const gate = clamp(1 - (Math.hypot(T.x + d * Math.cos(pose.pitch * rad) * Math.sin(pose.yaw * rad) - AT.gate[0], T.y + d * Math.sin(pose.pitch * rad) - AT.gate[1], T.z + d * Math.cos(pose.pitch * rad) * Math.cos(pose.yaw * rad) - AT.gate[2]) - 16) / 64), sway = stage.calm ? 0 : (1 - gate * gate * (3 - 2 * gate)) * ease(open);
+    const lean = sway * (1 - 0.62 * pose.on), yaw = (pose.yaw + px * 1.9 * lean) * rad, pitch = clamp(pose.pitch - py * 1.1 * lean, Math.min(2, pose.pitch), 89.9) * rad; cam.fov = pose.fov; cam.position.set(T.x + d * Math.cos(pitch) * Math.sin(yaw), T.y + d * Math.sin(pitch), T.z + d * Math.cos(pitch) * Math.cos(yaw)); cam.lookAt(T);
     cam.near = mix(mix(Math.max(0.4, d * 0.03), 0.7, gate), 0.12, clamp(pose.on * 1.6 - 0.6)); cam.far = 5200; cam.setViewOffset(W, H, -pose.sx * W, -pose.sy * H, W, H); cam.updateMatrixWorld();
     U.uHaze.value.set(d * pose.near, pose.thick, L.mist * pose.mist, 1);
     // the colour at the top of the picture, for the bar that stands there
     { const e = Math.sin(Math.max(0, Math.atan((0.5 + pose.sy) * 2 * half) - pitch)), k = 1 - Math.exp(-e * 4.6), w = U.uDawn.value; stage.high = L.fog.map((v, i) => mix(mix(v, L.top[i], k), w > 0.5 && pose.on === 0 ? L.page[i] : [0.2, 0.27, 0.44][i], w)); }
 
     /* the house that is the name: the line of light runs round its letters, then the rooms light up one after the other */
-    const home = cam.position.z > AT.letters[1] && cam.position.y < 160; M.water.visible = cam.position.z > AT.pool[1] - 30; E.water.on = M.water.visible && home;
+    const home = cam.position.z > AT.letters[1] && cam.position.y < 160; M.water.visible = cam.position.z > AT.pool[1] - 30 || open < 1; E.water.on = M.water.visible && home;   // on the way to a project the camera leaves the lake behind it, but it is still in the picture
     if (opening && open > 0.2 && wake < 1) wake = Math.min(1, wake + dt / (stage.calm ? 0.01 : 2.3)); U.uHome.value.w = clamp(wake * 1.7); U.uHome.value.z = clamp((wake - 0.22) / 0.78) * (0.5 + 0.5 * L.night);
     if (home) { const [o, v] = api.ray((stage.pointer[0] * 0.5 + 0.5) * W, (stage.pointer[1] * 0.5 + 0.5) * H), t = (AT.letters[1] - o[2]) / v[2], on = stage.opened && time * 1000 - stage.seen < 2600 && t > 0 ? 1 : 0, h = U.uHand.value; h.z = FLOORS > 8 ? 15 : 9;
       // with nobody pointing, the light goes along the name by itself, from the T to the S, and starts again

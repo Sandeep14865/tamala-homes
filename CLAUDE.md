@@ -78,15 +78,17 @@ Routes: `/`, `/projects/<key>`, `/privacy`, `/terms`, `/credits`.
 
 ## The opening, and how it stays fast
 
-The client likes the loader and asked for it to be fast (Dec 26, 2026). On a first visit the drawing used to stand still for more than two seconds in all, and the headline came after six; now the lines close after 1.2 seconds on a laptop and the headline is up before two. What happens, in this order:
+The client likes the loader and asked for it to be fast, and then for a clean hand-over from the drawing to the page (both Dec 26, 2026). On a first visit the drawing used to stand still for more than two seconds in all, and the headline came after six. Now the lines close after 1.2 seconds on a laptop, and the headline is up after 3.7, when the name stands. What happens, in this order:
 
 1. The first bytes of the page hold the loader, so it shows before any other file has come. A worker draws the lines on the canvas, where nothing the page does can make them stutter. A second worker starts on the numbers of the model.
 2. `opening.js` starts the model. As soon as the graphics chip has its first programs to prepare, the page is built, so the two happen side by side.
-3. The first picture stands: the lines close, the loader fades, the camera lifts off the same muggu on the ground.
-4. While the camera rises, what the first picture did without comes in piece by piece (`E.late` in `model.js`). After that the flat and the balcony are made and drawn once unseen, one step at a time, while the visitor is not scrolling (`later` in `model.js`, `E.once` in `engine.js`).
+3. The first picture stands, and the lines close. The word of welcome goes, and the ground appears under the drawing, which seems to stay where it is: the model's muggu lies under it line for line, and for this moment it has the loader's own colour (`uMugguAt.w`). The camera holds still while the loader fades (`LIE` in `boot.js`), or two drawings would be seen.
+4. The camera lifts off (`RISE`), and the lines take on the light of the place. When the muggu has left the spot where the words stand, `stage.risen` is told, and only then the first words, the card and the phone's bar come (`useReady`; `data-up` in the CSS). Where nothing flies (less motion, no 3D, a late model, a page opened further down) they come at once, and never later than `WORDS` in `opening.js`.
+5. While the camera rises, what the first picture did without comes in piece by piece (`E.late` in `model.js`). After that the flat and the balcony are made and drawn once unseen, one step at a time, while the visitor is not scrolling (`later` in `model.js`, `E.once` in `engine.js`).
 
 What to know before changing any of it:
 
+- **Order goes before speed.** For half a day the words came with the fade, to win two seconds. They stood on a drawing that was still there, and the client saw at once that something was off. Nothing comes onto the screen where the drawing still lies.
 - **Shader programs are what costs time.** The first stroke of each one stops the whole screen, on an M1 for 40 to 160 milliseconds. So there are few: one for everything outdoors (`plaster`), one for the open house (`rooms`), one for the flat and the balcony (`inner`), one for all passes over the screen (`SCREEN` in `engine.js`). What differs between two things is told by a uniform or an attribute, never by a new `define`, a new `side` or a new material class.
 - **The mirror's target has as many samples as the main one** (`tier.msaa`). With another number the chip prepares every program a second time.
 - **Something new in the model** uses a paint that is there already. If the first second does without it, it goes to `E.late`; if it belongs further down the page, to `later`.

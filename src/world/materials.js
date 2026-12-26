@@ -12,7 +12,7 @@ export const U = {
   uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) }, uFew: { value: new Vector2(64, 64) },   // uFew: the most samples a shadow may take (boot.js: fewer when the whole town is in view)
  
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
-  uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },
+  uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },   // where it lies, one over its size, and how much the lines still have the colour of the loader
   uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
   uHome: { value: new Vector4(330, 5.2, 0, 0) }, uHand: { value: new Vector4(0, 0, 9, 0) },   // the open house: its front, how deep a room is, how many lamps are lit, how far the line of light has run; and the pointer on its front
   uDawn: { value: 0 }, uMirror: { value: null }, uMirrorM: { value: new Matrix4() },
@@ -171,7 +171,7 @@ void main() {
   #ifdef INDOOR
     if (vP.y > uCutY && (kind == 17 || (vP.x - uCutX.x) * uCutX.y > 0. || (vP.z - uCutZ.x) * uCutZ.y > 0.)) discard;   // 17: a door leaf, in the way wherever it stands
   #endif
-  vec3 alb = pow(vC.rgb, vec3(2.2)); float ao = vC.a, glow = 0., rough = 1.; vec3 emit = vec3(0.);
+  vec3 alb = pow(vC.rgb, vec3(2.2)); float ao = vC.a, glow = 0., rough = 1., line = 0.; vec3 emit = vec3(0.);
   vec3 v = normalize(cameraPosition - vP);
   #ifdef INDOOR
     if (uPainted > .5) alb = pow(texture2D(uTex, vUv2).rgb, vec3(2.2));
@@ -226,7 +226,7 @@ void main() {
     // rice flour on swept earth: the pattern is brightest where the hand moved slowly
     vec2 q = (vP.xz - uMugguAt.xy) * uMugguAt.z + .5; float t = texture2D(uMuggu, q).r;
     float inside = step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.);
-    alb = mix(alb, vec3(.93, .92, .88), t * inside * (.82 + .18 * vnoise(vP.xz * 9.)));
+    line = t * inside; alb = mix(alb, vec3(.93, .92, .88), line * (.82 + .18 * vnoise(vP.xz * 9.)));
   } else if (kind == 12) {
     // the line of light round the letters: it runs once round each of them, then stays
     float run = uHome.w * 1.5 - fract(vUv2.y * .618) * .5, on = seed > .9 ? smoothstep(.8, 1., uHome.w) : smoothstep(vUv2.x - .012, vUv2.x + .012, run);
@@ -316,6 +316,9 @@ void main() {
   #endif
   col += emit;
   float f; vec3 out3 = tone(col); out3 = haze(out3, vP, vD, f);
+  #ifdef CITY
+    out3 = mix(out3, vec3(.969, .957, .922), line * uMugguAt.w);   // while the loader hands over, the lines are the very colour it drew them in (boot.js)
+  #endif
   gl_FragColor = vec4(out3, clamp(glow, 0., 1.) * (1. - f * .7));
 }`;
 

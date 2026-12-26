@@ -12,7 +12,7 @@ export const stage = {
   study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, bhk: 0, near: false }, sight: { key: null, tower: 0, floor: 1, side: 'W', unit: 'A', turn: 0 }, finish: { part: null, floor: 0, counter: 0, fittings: 0 }, ask: 0, high: null, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
   on(f) { subs.add(f); return () => subs.delete(f); }, onFrame(f) { frames.add(f); return () => frames.delete(f); },
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
-  out: { hour: 7, night: 0 }, engine: null, opened: false, entered: false, late: false,   // opened: the camera has left the ground; entered: the loader is going, the first words come
+  out: { hour: 7, night: 0 }, engine: null, opened: false, entered: false, risen: false, late: false,   // entered: the loader is going; opened: the camera may leave the ground; risen: it is up far enough for the first words
 };
 if (import.meta.env.DEV) window.__stage = Object.assign(stage, { direct, sample });   // for the scripts that photograph and test the page
 const num = v => { if (typeof v !== 'string') return v; const k = v[0], d = stage.day; return (k === 'r' ? d.rise : k === 'n' ? d.noon : d.set) + (parseFloat(v.slice(1)) || 0); };
