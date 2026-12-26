@@ -5,7 +5,7 @@ import { stage, run } from './world/stage.js';
 
 // nobody waits longer than this (milliseconds) for the model: after it the page opens on a still of the same view, and the model comes in behind the words.
 // And the first words wait no longer than this for the camera, however slow the machine is
-const LATE = 4200, WORDS = 3500;
+const LATE = 4200, WORDS = 2800;
 
 // Gives back a promise: from then on nothing here waits for the processor, and the page can build itself (main.jsx)
 export function opening() {

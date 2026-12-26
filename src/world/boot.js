@@ -40,7 +40,7 @@ export async function boot(canvas, gl, told) {
   await E.survey(AREA, M.lamps, t => door.at(0.5 + 0.15 * t)); M.slide(0);
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none', risen: true }); });
 
-  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0;
+  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0, then = 0;
   const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -55,7 +55,9 @@ export async function boot(canvas, gl, told) {
     if (blend < 1) { blend = Math.min(1, blend + dt / (stage.calm ? 0.01 : 1.9)); const e = ease(blend); for (const k of LOOK) pose[k] = k === 'w' ? Math.exp(mix(Math.log(from.w), Math.log(p.w), e) + Math.sin(e * Math.PI) * 0.35) : mix(from[k], p[k], e); let dh = hour - from.hour; pose.hour = from.hour + dh * e; }
     // the opening: straight above the muggu on the plaza, before dawn, then up and back until the name stands below. The loader's drawing lies on this very
     // muggu, line for line and in the same colour. While it fades nothing may move, or two would be seen; the lines take on the light of the place on the way up
-    if (opening && (lie += dt) > (stage.calm || scrollY > 40 ? 0 : LIE)) open = Math.min(1, open + dt / (stage.calm ? 0.01 : scrollY > 40 ? 0.9 : RISE));
+    // It goes by the real clock (dt stops at a twentieth of a second): on a machine that draws few pictures it is less smooth, but not longer, and the words are not later
+    const beat = then ? Math.min(0.14, time - then) : 0; then = time;
+    if (opening && (lie += beat) > (stage.calm || scrollY > 40 ? 0 : LIE)) open = Math.min(1, open + beat / (stage.calm ? 0.01 : scrollY > 40 ? 0.9 : RISE));
     { const t = clamp((open - 0.05) / 0.5); U.uMugguAt.value.w = 1 - t * t * (3 - 2 * t); }
     if (!stage.risen && open > (stage.tall ? 0.56 : 0.72)) stage.tell({ risen: true });   // the muggu has left the place where the words stand
     if (open < 1) {
@@ -173,7 +175,7 @@ export async function boot(canvas, gl, told) {
   }
   const api = {
     frame, E, M, U,
-    open() { opening = true; stage.opened = true; },
+    open() { opening = true; stage.opened = true; then = 0; },
     skip() { opening = true; open = wake = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1 && !left,
     // where a point of the model is on the screen, or null when it is behind the camera
     where([x, y, z]) { V.set(x, y, z).project(cam); return V.z > 1 ? null : [(V.x * 0.5 + 0.5) * E.size2[0], (-V.y * 0.5 + 0.5) * E.size2[1], V.z]; },
