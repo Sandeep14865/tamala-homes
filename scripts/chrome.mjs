@@ -36,7 +36,8 @@ export async function browser(width, height, scale = 1) {
     },
     // go to a scene (how far through it) and take the picture once everything has settled
     async shot(beat, t) {
-      await run(`(async () => { const e = document.querySelector('[data-beat="${beat}"]').getBoundingClientRect(), y = e.top + scrollY + ${t} * Math.max(0, e.height - innerHeight); (await import('/src/smooth.js')).scrollToY(y, { immediate: true }); })()`); await settle(1700); return picture();
+      await run(`(async () => { const e = document.querySelector('[data-beat="${beat}"]').getBoundingClientRect(), y = e.top + scrollY + ${t} * Math.max(0, e.height - innerHeight); (await import('/src/smooth.js')).scrollToY(y, { immediate: true }); })()`); await settle(1700);
+      for (let i = 0; i < 60 && !(await run('__stage.engine.settled()')); i++) await settle(100); return picture();
     },
     // Chrome's profile is some 60 MB: it goes once Chrome has let go of it
     async close() { ws.close(); const gone = once(chrome, 'exit'); chrome.kill('SIGKILL'); await gone; rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); },

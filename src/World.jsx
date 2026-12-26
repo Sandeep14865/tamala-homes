@@ -25,7 +25,7 @@ export function Muggu({ m = PLAZA, draw = 1, className, weight = 0.1, time }) {
 export const Te = ({ w, className }) => <svg className={`te ${className || ''}`} viewBox={TE[w].box.join(' ')} role="img" aria-label={TE[w].text}><path d={TE[w].d} /></svg>;
 
 // without the model: one still for each scene (scripts/pictures.mjs takes them), crossfading as the page moves
-const still = beat => { const i = ORDER.indexOf(stage.key); return { phero: `p${i}`, site: 'p1', plan: 'flat', avail: `night${i}`, sight: `view${i}`, tour: 'p0', visit: i < 0 ? 'visit' : `night${i}`, doc: 'hero' }[beat] || beat; };
+const still = beat => { const i = ORDER.indexOf(stage.key); return { phero: `p${i}`, site: 'p1', plan: 'flat', avail: `night${i}`, sight: `view${i}`, tour: 'p0', visit: i < 0 ? 'visit' : i === 1 ? 'visit1' : `night${i}`, doc: 'hero' }[beat] || beat; };
 export function Stills() {
   const off = useStage(s => s.state === 'none' || (!!s.late && s.state !== 'live')), [at, setAt] = useState('hero');
   useEffect(() => {

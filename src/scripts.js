@@ -88,14 +88,14 @@ export const project = key => tall => {
     { beat: 'phero', t: 1, ...H.b, p: { w: H.tall[1], pitch: H.b.pitch + 3 } },
     // where it is: the whole town as it gets dark, and the ways through it from here
     { ...TOWN[0], cut: 1, t: 0.05, build: 1, lines: 0 }, { ...TOWN[1], hour: 's0.42' }, { ...TOWN[2], hour: 's0.5' },
-    // down to the towers at dusk, with no light on but that of the picked flat
-    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, h: 0, fov: 32, way: 0, thick: 620, near: 1, hour: 's0.26', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, rest: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
+    // down to the towers at dusk, with no light on but that of the picked flat. Those still going up are finished on the way (done), and stay so on the balcony
+    { beat: 'avail', t: 0, ...H.night, yaw: -34, pitch: 7, h: 0, fov: 32, way: 0, thick: 620, near: 1, hour: 's0.26', sx: key === 'gorantla' ? 0.22 : 0.2, sy: 0.01, avail: 1, orbit: 1, done: key === 'amaravati-road' ? 1 : 0, tilt: 0.45, p: { w: H.tall[2], sx: 0, pitch: 11, yaw: -34, fit: ['.tool--avail', ...H.fit] } },
     { beat: 'avail', t: 1, yaw: -26, hour: 's0.32', p: { yaw: -26 } },
     // round the tower and onto the balcony of the picked flat (boot.js does the flying: sight is how far along it is)
     { beat: 'sight', t: 0, sight: 1, avail: 0, rest: 0, hour: 's0.36', sx: 0.17, sy: 0, r: 150, p: { sx: 0, fit: ['.tool--sight', 0.1, 0] } },
     { beat: 'sight', t: 1, hour: 's0.44' },
     ...(key === 'amaravati-road' ? [
-      { beat: 'site', t: 0, cut: 1, sight: 0, orbit: 0, x: 66, y: 21, z: -334, yaw: -20, pitch: 13, w: 150, beside: [0.266, 0.282], sx: 0.18, sy: 0, r: 110, rest: 1, tilt: 0.6, hour: 'n0.8', p: { w: 98, sx: 0, yaw: -20, pitch: 15, fit: ['.side', 0.6, 0.008] } },
+      { beat: 'site', t: 0, cut: 1, sight: 0, orbit: 0, done: 0, x: 66, y: 21, z: -334, yaw: -20, pitch: 13, w: 150, beside: [0.266, 0.282], sx: 0.18, sy: 0, r: 110, rest: 1, tilt: 0.6, hour: 'n0.8', p: { w: 98, sx: 0, yaw: -20, pitch: 15, fit: ['.side', 0.6, 0.008] } },
       { beat: 'site', t: 1, yaw: -4, hour: 'n1.6' }] : []),
     { beat: 'plan', t: 0, cut: 1, sight: 0, orbit: 0, rest: 0, x: -92.4, y: 25, z: -709.3, yaw: -7, pitch: 64, w: 27.5, fov: 32, sx: 0.175, sy: 0.02, out: 1, study: 1, r: 12, tilt: 0, build: 1, lines: 0, kites: 0, hour: 's-2.2', p: { w: 16.8, sx: -0.008, pitch: 68, yaw: 0, fit: ['.tool', 0.63, -0.062] } },
     { beat: 'plan', t: 1, hour: 's-2' },

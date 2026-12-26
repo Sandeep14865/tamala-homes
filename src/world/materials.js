@@ -13,6 +13,7 @@ export const U = {
   uShadow: { value: null }, uShadowM: { value: new Matrix4() }, uShadowP: { value: new Vector4(0.0005, 0.004, 0.3, 1) }, uShadowQ: { value: new Vector3(1, 0.0006, 0.02) }, uFew: { value: new Vector2(64, 64) },   // uFew: the most samples a shadow may take (boot.js: fewer when the whole town is in view)
  
   uHeights: { value: null }, uMap: { value: new Vector4(-600, -900, 1 / 1500, 1 / 1500) }, uLamps: { value: null },
+  uFeet: { value: new Vector4(0, 0, 0, 0) },   // the light under Amaravati Road's two towers, on only while they are shown finished: x of the one, x of the other, z, how bright
   uMuggu: { value: null }, uMugguAt: { value: new Vector4(0, 330, 1 / 40, 1) },   // where it lies, one over its size, and how much the lines still have the colour of the loader
   uCloud: { value: 0 }, uBuild: { value: 1 }, uRes: { value: new Vector2(1, 1) }, uJit: { value: 0 },
   uHome: { value: new Vector4(330, 5.2, 0, 0) }, uHand: { value: new Vector4(0, 0, 9, 0) },   // the open house: its front, how deep a room is, how many lamps are lit, how far the line of light has run; and the pointer on its front
@@ -110,7 +111,7 @@ void main() {
 
 export const COMMON = /* glsl */`
 uniform vec3 uSun, uSunCol, uSky, uSide, uBounce, uFog, uGlow, uTop; uniform vec4 uHaze; uniform float uNight, uTime, uExpo;
-uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform ivec2 uFew; uniform vec4 uMap; uniform float uJit, uCloud;
+uniform sampler2D uShadow, uHeights, uLamps; uniform mat4 uShadowM; uniform vec4 uShadowP; uniform vec3 uShadowQ; uniform ivec2 uFew; uniform vec4 uMap, uFeet; uniform float uJit, uCloud;
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // h12 at the four corners of the square p lies in, all at once, and a smooth way between them
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -294,7 +295,8 @@ void main() {
   // the glow of the low sun wraps round whatever faces it
   L += uGlow * .16 * pow(max(dot(normalize(vec3(n.x, .001, n.z)), normalize(vec3(uSun.x, .001, uSun.z))), 0.), 1.5) * (1. - up * .5) * o * (1. - uNight);
   #ifdef CITY
-    vec3 lamp = min(vec3(1., .66, .32) * texture2D(uLamps, (vP.xz + n.xz * 1.2 - uMap.xy) * uMap.zw).r, 1.);
+    vec2 lie = vP.xz + n.xz * 1.2; float feet = max(1. - length(vec2(min(abs(lie.x - uFeet.x), abs(lie.x - uFeet.y)), lie.y - uFeet.z)) / 22., 0.);
+    vec3 lamp = min(vec3(1., .66, .32) * (texture2D(uLamps, (lie - uMap.xy) * uMap.zw).r + feet * feet * .64 * uFeet.w), 1.);
     L += lamp * uNight * (3.4 * exp(-max(vP.y - 1., 0.) * .15)) * (.55 + .45 * max(n.y, 0.)) * ao;
   #endif
   vec3 col = alb * L;

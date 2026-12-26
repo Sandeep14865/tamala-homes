@@ -3,12 +3,12 @@ import { InstancedMesh, InstancedBufferAttribute, Vector3, Mesh, SphereGeometry,
 import { shape } from './shape.js';
 import { U } from './materials.js';
 
-// one shape in all its places (parts.js), a few hundred metres to a group so what is off screen is skipped
+// one shape in all its places (parts.js), a few hundred metres to a group so what is off screen is skipped. step: the moment each of them comes up
 export function plant({ shape: p, cells }, mat) {
   const geo = shape(p);
-  return cells.map(({ at, tint }) => {
+  return cells.map(({ at, tint, step }) => {
     const g = new BufferGeometry(), im = new InstancedMesh(g, mat, 0); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
-    im.count = tint.length / 4; im.instanceMatrix = new InstancedBufferAttribute(at, 16); g.setAttribute('aTint', new InstancedBufferAttribute(tint, 4, true)); im.computeBoundingSphere(); return im;
+    im.count = tint.length / 4; im.instanceMatrix = new InstancedBufferAttribute(at, 16); g.setAttribute('aTint', new InstancedBufferAttribute(tint, 4, true)); if (step) g.setAttribute('aStep', new InstancedBufferAttribute(step, 2)); im.computeBoundingSphere(); return im;
   });
 }
 

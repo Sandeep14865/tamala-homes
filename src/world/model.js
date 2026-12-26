@@ -33,6 +33,24 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   const ink = { uShow: { value: 1 }, uRise: { value: 0 }, uInk: { value: new Vector3(0.06, 0.14, 0.11) } }, draftM = drawn(ink);
   const lift = new Group(), jibs = []; E.scene.add(lift);
 
+  // Amaravati Road as it will stand, shown where its flats are chosen: what it still lacks (complete, parts.js) goes up as end.uBuild runs from 0 to 1. It is brought when a
+  // page needs it, so nobody waits for it at the door. Meanwhile the scaffold, the crane and the building site sink into the ground: which, from when to when, how deep
+  const end = { uBuild: { value: 0 } }, lacking = [], leaving = []; U.uFeet.value.set(bx - 23, bx + 25, bz - 4, 0); const sink = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const whole = {
+    asked: false, ready: false, at: -1,
+    bring(p) {
+      const wallE = plaster({ own: end }), massE = massOf(wallE), leafE = plaster({ leaf: true, own: end }), leafMassE = massOf(leafE);
+      const put = (mesh, depth) => { mesh.visible = false; E.add(mesh, { depth }).userData.caster.userData.off = true; lacking.push(mesh); return () => E.once(mesh); };
+      later.unshift(...p.shapes.map(s => put(new Mesh(shape(s), wallE), massE)), ...p.groves.flatMap(g => plant(g, leafE)).map(im => put(im, leafMassE)), () => { whole.ready = true; });
+    },
+    set(v) {
+      if (v === whole.at) return; whole.at = end.uBuild.value = v; U.uFeet.value.w = sink(v, 0.6, 0.95); const show = (m, on) => { m.visible = on; m.userData.caster.userData.off = !on; };
+      for (const m of lacking) show(m, v > 0); for (const [m, a, b, deep, y = 0] of leaving) { const k = sink(v, a, b); m.position.y = y - deep * k; show(m, k < 1); }
+    },
+    // how much is still to be seen of the outline round the floors to come
+    due: () => 1 - sink(whole.at, 0.3, 0.55),
+  };
+
   /* ---- the flat that slides out like a drawer, and the two panels that let it through ---- */
   const flats = {}, room = sizeOf(PLANS[3]), drawer = new Group(), [tx, tz] = GOR[0]; E.scene.add(drawer);
   const flatCast = new Group(); E.casters.add(flatCast);
@@ -152,9 +170,10 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
     pools.frustumCulled = mesh.frustumCulled = false; pools.renderOrder = 2; mesh.add(pools); E.late(pools); E.add(mesh, { mirrored: true }); mesh.userData.mirror.frustumCulled = false; return mesh;
   });
   add(N.arundelpet);
-  const scaffold = add(N.scaffold, { height: null }); add(N.amaravati);
+  add(N.amaravati);
   const toCome = new LineSegments(lines({ position: [N.toCome, 3] }), toComeM); toCome.frustumCulled = false; toCome.renderOrder = 3; E.scene.add(toCome); E.late(toCome);
   const jib = new Mesh(shape(N.jib), wall); jib.position.set(bx + 1, 61, bz - 22); E.add(jib, { depth: mass });
+  leaving.push([add(N.scaffold, { height: null }), 0.4, 0.56, 34], [add(N.work), 0.5, 0.58, 4], [add(N.mast), 0.58, 0.74, 66], [jib, 0.58, 0.74, 66, 61]);
   const site = E.add(new Mesh(shape(N.gorantla), rise), { depth: riseMass, height: riseMass });
   const draft = new LineSegments(lines({ position: [N.draft, 3] }), draftM); draft.frustumCulled = false; draft.renderOrder = 3; E.scene.add(draft); E.late(draft);
   for (const c of N.cranes) { const mast = new Mesh(shape(c.mast), wall), top = new Mesh(shape(c.jib), wall), g = new Group(); top.position.y = c.h + 1; top.rotation.y = c.turn; g.position.set(c.x, 0, c.z); g.add(mast, top); lift.add(g); jibs.push(top); for (const m of [mast, top]) twin(m.geometry, m).frustumCulled = false; }
@@ -166,7 +185,7 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   const kites = new Mesh(lines({ position: [N.kites.position, 3], col: [N.kites.col, 3], q: [N.kites.q, 4] }), kitesM); kites.frustumCulled = false; E.scene.add(kites); E.late(kites);
 
   return {
-    lamps: N.lamps, name, water, wet, balcony: balconyOf, more, scaffold, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
+    lamps: N.lamps, name, water, wet, balcony: balconyOf, more, whole, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t); drawer.position.set(tx - TW / 2 + room.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - room.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
     tick(time, dt, front) {

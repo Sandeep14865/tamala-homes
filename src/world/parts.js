@@ -30,17 +30,18 @@ function palmShape(far) {
   return m;
 }
 // [x, y, z, scale, random] rows as places for one shape (a turn, a size and a spot, as three.js wants its matrices) and a tint for each, a few
-// hundred metres to a group so what is off screen is skipped
-function cells(list, cell = 360) {
+// hundred metres to a group so what is off screen is skipped. when: at which moment each of them comes up out of the ground
+function cells(list, when = null, cell = 360) {
   const by = new Map(); for (const t of list) { const k = `${Math.floor(t[0] / cell)},${Math.floor(t[2] / cell)}`; (by.get(k) || by.set(k, []).get(k)).push(t); }
   return [...by.values()].map(rows => {
-    const at = new Float32Array(rows.length * 16), tint = new Uint8Array(rows.length * 4);
+    const at = new Float32Array(rows.length * 16), tint = new Uint8Array(rows.length * 4), step = when && new Float32Array(rows.length * 2);
     rows.forEach((t, i) => {
       const r = t[4], y = Math.sin((r * 40) / 2), w = Math.cos((r * 40) / 2), y2 = y + y, yy = y * y2, wy = w * y2, sx = t[3] * (0.9 + 0.25 * ((r * 7) % 1)), sy = t[3] * (0.88 + 0.3 * ((r * 13) % 1)), sz = t[3] * (0.9 + 0.25 * ((r * 3) % 1));
       at.set([(1 - yy) * sx, 0, -wy * sx, 0, 0, sy, 0, 0, wy * sz, 0, (1 - yy) * sz, 0, t[0], t[1], t[2], 1], i * 16);
       const q = (r * 11) % 1; tint[i * 4] = 200 + 55 * q; tint[i * 4 + 1] = 215 + 40 * ((r * 5) % 1); tint[i * 4 + 2] = 185 + 50 * ((r * 17) % 1); tint[i * 4 + 3] = r * 255;
+      if (step) step.set([when(r), -9], i * 2);
     });
-    return { at, tint };
+    return { at, tint, step };
   });
 }
 
@@ -54,6 +55,9 @@ function lampMap(lamps, n = 1024) {
   for (let i = 0; i < n * n; i++) { const b = bits[i], e = b >>> 23; if (e > 112) out[i] = ((e - 112) << 10) | ((b >> 13) & 1023); }
   return out;
 }
+// Amaravati Road's two towers. ox: how far each stands from the middle of the plot; S: the last floor that has its slab, W: how many floors have their walls
+const RISING = [{ ox: -23, S: 9, W: 5, seed: 5 }, { ox: 25, S: 7, W: 3, seed: 8 }], stands = (p, f, S, W) => ({ columns: f <= S, raft: true, slab: f <= S, wall: f < W, glass: f < W - 1, trim: f < W - 2 }[p] || false);
+
 // step is told how far it has come, 13 times
 export async function buildParts({ dense = 1, step = async () => {} } = {}) {
   const out = {}, panes = { arundelpet: [[]], 'amaravati-road': [[], []], gorantla: [[], [], []] };
@@ -90,21 +94,22 @@ export async function buildParts({ dense = 1, step = async () => {} } = {}) {
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; city.trees.push([ax - 26 + rnd() * 54, 0.2, az + s * (20 + rnd() * 9), 0.6 + rnd() * 0.5, rnd()]); }
   out.arundelpet = a.pack();
 
-  /* ---- Amaravati Road: two towers going up, a crane over them ---- */
-  const b = new Mesher(40000), [bx, bz] = AT.amaravati, sofar = (S, W) => (p, f) => ({ columns: f <= S, raft: true, slab: f <= S, wall: f < W, glass: f < W - 1, trim: f < W - 2, green: false, roof: false }[p] ? 0 : null);
-  b.at(bx, bz).ink('#c9b592', K.GROUND).box(-62, 0, -46, 62, 0.18, 46);
-  for (let i = 0; i < 31; i++) for (const s of [-1, 1]) b.ink(i % 3 ? '#2f6b52' : '#e0a526').box(-62 + i * 4, 0, s * 46 - 0.06, -62 + i * 4 + 3.86, 2.3, s * 46 + 0.06);
-  for (let i = 0; i < 23; i++) for (const s of [-1, 1]) if (!(s < 0 && i > 8 && i < 14)) b.ink(i % 3 ? '#2f6b52' : '#e0a526').box(s * 62 - 0.06, 0, -46 + i * 4, s * 62 + 0.06, 2.3, -46 + i * 4 + 3.86);
-  tower(b, { x: bx - 23, z: bz - 4, floors: 12, when: sofar(9, 5), seed: 5, panes: panes['amaravati-road'][0] }); tower(b, { x: bx + 25, z: bz - 4, floors: 12, when: sofar(7, 3), seed: 8, panes: panes['amaravati-road'][1] });
-  for (const [ox, S] of [[-23, 9], [25, 7]]) { b.at(bx + ox, bz - 4, 0, topOf(S)).ink('#b98a5a'); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) b.box(-12.4 + i * 6.1 + (q % 2) * 0.3, 0, -10.4 + k * 6.8 + (q > 1) * 0.3, -12.34 + i * 6.1 + (q % 2) * 0.3, 1.25, -10.34 + k * 6.8 + (q > 1) * 0.3); }
+  /* ---- Amaravati Road: two towers going up, a crane over them. What only belongs to the work (the fence, the shed, the workers, the crane) is made apart: it
+     leaves when the towers are shown finished (complete, below) ---- */
+  const b = new Mesher(40000), work = new Mesher(9000), [bx, bz] = AT.amaravati;
+  b.at(bx, bz).ink('#c9b592', K.GROUND).box(-62, 0, -46, 62, 0.18, 46); work.at(bx, bz);
+  for (let i = 0; i < 31; i++) for (const s of [-1, 1]) work.ink(i % 3 ? '#2f6b52' : '#e0a526').box(-62 + i * 4, 0, s * 46 - 0.06, -62 + i * 4 + 3.86, 2.3, s * 46 + 0.06);
+  for (let i = 0; i < 23; i++) for (const s of [-1, 1]) if (!(s < 0 && i > 8 && i < 14)) work.ink(i % 3 ? '#2f6b52' : '#e0a526').box(s * 62 - 0.06, 0, -46 + i * 4, s * 62 + 0.06, 2.3, -46 + i * 4 + 3.86);
+  RISING.forEach(({ ox, S, W, seed }, i) => tower(b, { x: bx + ox, z: bz - 4, floors: 12, when: (p, f) => (stands(p, f, S, W) ? 0 : null), seed, panes: panes['amaravati-road'][i] }));
+  for (const { ox, S } of RISING) { b.at(bx + ox, bz - 4, 0, topOf(S)).ink('#b98a5a'); for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) b.box(-12.4 + i * 6.1 + (q % 2) * 0.3, 0, -10.4 + k * 6.8 + (q > 1) * 0.3, -12.34 + i * 6.1 + (q % 2) * 0.3, 1.25, -10.34 + k * 6.8 + (q > 1) * 0.3); }
   // scaffolding up the front of the first tower
   const poles = new Mesher(1200); poles.at(bx - 23, bz - 4).ink('#caa06a'); for (let i = 0; i <= 9; i++) for (const d of [12.4, 13.8]) poles.box(-13 + i * 2.9, 0, d - 0.05, -12.9 + i * 2.9, STILT + 9 * FH, d + 0.05, { top: false }); for (let f = 0; f <= 9; f++) poles.box(-13.2, STILT + f * FH - 0.9, 12.3, 13.3, STILT + f * FH - 0.8, 13.9, { under: true });
   out.scaffold = poles.pack();
-  b.at(bx + 40, bz + 32).ink('#7ea6b4').box(-7, 0, -3, 7, 3, 3).ink('#f3efe5').box(-7.3, 3, -3.3, 7.3, 3.2, 3.3); for (let i = 0; i < 9; i++) { b.at(bx - 46 + i * 5, bz + 34 + (i % 3) * 3, i, 0.18).ink(['#b06a52', '#cfc8b8', '#a79f8e'][i % 3]).box(-1.6, 0, -1, 1.6, 0.6 + (i % 4) * 0.3, 1); }
-  for (let i = 0; i < 12; i++) { person(b, bx - 50 + rnd() * 96, bz + 22 + rnd() * 18, rnd() * 6, 0.18, { cloth: i % 2 ? '#e0a526' : '#d9793a' }); b.ink('#fffdf7').ball(0, 1.7, 0, 0.17, { seg: 7, rings: 5 }); }
-  const arm = new Mesher(6000); b.at(bx + 1, bz - 22); crane(b, arm, 60); out.amaravati = b.pack(); out.jib = arm.pack();
+  work.at(bx + 40, bz + 32).ink('#7ea6b4').box(-7, 0, -3, 7, 3, 3).ink('#f3efe5').box(-7.3, 3, -3.3, 7.3, 3.2, 3.3); for (let i = 0; i < 9; i++) { work.at(bx - 46 + i * 5, bz + 34 + (i % 3) * 3, i, 0.18).ink(['#b06a52', '#cfc8b8', '#a79f8e'][i % 3]).box(-1.6, 0, -1, 1.6, 0.6 + (i % 4) * 0.3, 1); }
+  for (let i = 0; i < 12; i++) { person(work, bx - 50 + rnd() * 96, bz + 22 + rnd() * 18, rnd() * 6, 0.18, { cloth: i % 2 ? '#e0a526' : '#d9793a' }); work.ink('#fffdf7').ball(0, 1.7, 0, 0.17, { seg: 7, rings: 5 }); }
+  const mast = new Mesher(5000), arm = new Mesher(6000); mast.at(bx + 1, bz - 22); crane(mast, arm, 60); out.amaravati = b.pack(); out.work = work.pack(); out.mast = mast.pack(); out.jib = arm.pack();
   // the floors still to come, drawn as thin lines over the ones that stand
-  const more = []; outline({ x: bx - 23, z: bz - 4, floors: 12, from: 9 }, more); outline({ x: bx + 25, z: bz - 4, floors: 12, from: 7 }, more); out.toCome = new Float32Array(more);
+  const more = []; for (const { ox, S } of RISING) outline({ x: bx + ox, z: bz - 4, floors: 12, from: S }, more); out.toCome = new Float32Array(more);
   await step();
 
   /* ---- Gorantla: drawn first, then built as the page scrolls ---- */
@@ -167,4 +172,28 @@ export async function buildParts({ dense = 1, step = async () => {} } = {}) {
   // the windows of each tower and whose they are, four corners each
   out.panes = Object.fromEntries(Object.entries(panes).map(([k, towers]) => [k, towers.map(list => ({ corners: new Float32Array(list.flatMap(p => p.q.flat())), floor: Uint8Array.from(list, p => p.floor), unit: Uint8Array.from(list, p => p.unit.charCodeAt(0)) }))]));
   return out;
+}
+
+// What Amaravati Road still lacks: the floors, walls and balconies that are to come, and the grounds with the pool, the clubhouse and the play area. Only the page that
+// sells its flats shows it, so it is worked out after the opening, in a thread of its own like the rest. Every part has its moment between 0 (as it stands today) and 1
+export function complete() {
+  const [bx, bz] = AT.amaravati, F = 12, rnd = rng(29);
+  const towers = RISING.map(({ ox, S, W, seed }) => {
+    const m = new Mesher(64000), up = f => (f - S) / (F - S), clad = f => (f - W) / (F - W);   // from what stands to the top
+    tower(m, { x: bx + ox, z: bz - 4, floors: F, seed, when: (p, f) => (stands(p, f, S, W) ? null : { columns: 0.02 + 0.24 * up(f), slab: 0.035 + 0.24 * up(f), wall: 0.13 + 0.3 * clad(f), glass: 0.17 + 0.3 * clad(f), trim: 0.22 + 0.32 * clad(f), roof: 0.34, green: 0.5 + 0.012 * f }[p]) }); return m.pack(true);
+  });
+  /* the grounds, over what is bare earth today */
+  const g = new Mesher(40000), path = (...b) => g.box(b[0], 0.28, b[1], b[2], 0.36, b[3]);
+  g.step(0.52, -1.9); plot(g, bx, bz, 62, 46); g.step(0.58, -1).at(bx, bz).ink('#e2dccd');
+  path(-53, 11.4, 53, 14.2); path(-1, -37, 3, 11.4); path(-1, 14.2, 3, 17.6); path(-39.5, 14.2, -36.5, 19); path(37, 14.2, 40, 18);
+  garden(g, { x: bx, z: bz + 27, when: p => ({ deck: 0.6, water: 0.64, things: 0.66, people: 0.8 }[p]), trees: [], palms: [], pavilion: false, club: [38.5, 1, -Math.PI / 2], play: [-50, -22] });
+  g.step(0.7, -1); for (const [x0, z, x1] of [[-53, 10.6, -41], [41, 10.6, 53], [-34, 15, -20], [20, 15, 35]]) g.at(bx, bz).ink('#4f7f58').box(x0, 0.28, z - 0.45, x1, 1.05, z + 0.45);
+  for (let i = 0; i < 40; i++) { const s = i % 2 ? 1 : -1, x = i < 24 ? s * (6 + rnd() * 46) : s * (19.5 + rnd() * 3), z = i < 24 ? (rnd() < 0.5 ? 10 : 15.6) + rnd() : 18 + rnd() * 18; if (Math.abs(x - 38) < 3 || Math.abs(x + 38) < 3) continue; g.at(bx + x, bz + z).ink(['#e0a526', '#f3ead2', '#d9705a', '#e7c46a'][i % 4]).ball(0, 0.5, 0, 0.32 + rnd() * 0.18, { seg: 5, rings: 3 }); }
+  /* trees: thick behind the towers, low in front of them, so that the pool stays in sight; palms at the gate and round the water */
+  const trees = [], palms = [], put = (list, x, z, k) => list.push([bx + x, 0.3, bz + z, k, rnd()]);
+  for (let i = 0; i < 15; i++) put(trees, -54 + i * 7.7 + rnd() * 3, -39 + rnd() * 5, 0.8 + rnd() * 0.45); for (let i = 0; i < 7; i++) put(trees, -50 + i * 16.5 + rnd() * 4, -29 + rnd() * 4, 0.7 + rnd() * 0.4);
+  for (let i = 0; i < 6; i++) put(trees, 49 + rnd() * 7, -22 + i * 6.4, 0.7 + rnd() * 0.4); for (const [x, z] of [[-55, -31], [-49, -21], [-56, -16], [-55, 13], [-50, 20], [-56, 31], [-8, 8], [11, -9]]) put(trees, x, z, 0.55 + rnd() * 0.25);
+  for (let i = 0; i < 9; i++) if (i < 3 || i > 5) put(trees, -52 + i * 13 + rnd() * 3, 41.5 + rnd() * 1.5, 0.42 + rnd() * 0.16);
+  for (const x of [-56, -50, -44]) for (const s of [-1, 1]) put(palms, x, s * 7.4, 0.82 + rnd() * 0.12); for (const [x, z] of [[-20.5, 17], [-20.5, 37], [20.5, 17], [20.5, 37.5], [-7, 14.8], [8.6, 14.8], [22, 27]]) put(palms, x, z, 0.74 + rnd() * 0.22);
+  return { shapes: [...towers, g.pack(true)], groves: [[trees, treeShape], [palms, palmShape]].map(([list, make]) => ({ shape: make(false).pack(), cells: cells(list, r => 0.64 + 0.22 * ((r * 29) % 1)) })) };
 }

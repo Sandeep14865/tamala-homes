@@ -48,8 +48,8 @@ export function begin(hand, { dots, paths, parts }) {
   door.at = p => pen('at', p); door.shut = () => pen('shut');
 
   // the thread that works out the model (world/parts.worker.js): it is on its way before the site's own code is, and tells the hand how far it has come
-  door.work = (url, type) => new Promise((ok, no) => {
-    const w = new Worker(url, { type, name: `${door.tall ? 'tall' : 'wide'} ${tier}` });
+  door.work = (url, type, name = `${door.tall ? 'tall' : 'wide'} ${tier}`) => new Promise((ok, no) => {
+    const w = new Worker(url, { type, name });
     w.onmessage = ({ data }) => { if (data.step) return door.at(data.step / 13 * 0.4); w.terminate(); if (data.parts) ok(data.parts); else no(new Error(data.error)); };
     w.onerror = e => no(new Error(e.message || 'the thread did not start'));
   });

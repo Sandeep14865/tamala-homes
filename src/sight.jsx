@@ -36,7 +36,7 @@ export function Sight({ page, flat }) {
     ...MAP.landmarks.map((l, i) => ({ id: PIN[i], at: [AT[PIN[i]][0], 9, AT[PIN[i]][1]], body: <>{l.name.replace('Government ', '')}<em className="num">{l.min[page.key]} min</em></> })),
     ...ORDER.filter(k => k !== page.key).map(k => ({ id: k, first: 1, at: HOME[k], body: <b>{PAGES[k].name}</b> }))], [page.key]);
   const that = MAP.landmarks.map((l, i) => [CALL[i], AT[PIN[i]][0] - here[0], AT[PIN[i]][1] - here[2]]).filter(([, x, z]) => { const [a, b] = WAY[at.side], u = x * a + z * b; return u > 0 && u >= Math.abs(x * b - z * a); }).sort((a, b) => Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2])).map(p => p[0]);
-  const garden = page.key === 'gorantla' && at.side === 'S', low = at.floor < 4, look = garden ? (low ? 'Onto the garden and the pool' : 'Over the garden and the pool') : low ? `Level with the houses of ${page.place}` : `Over the rooftops of ${page.place}`;
+  const yard = at.side === 'S' && { gorantla: 'the garden and the pool', 'amaravati-road': ['the play area and the pool', 'the clubhouse and the pool'][at.tower] }[page.key], low = at.floor < 4, look = yard ? `${low ? 'Onto' : 'Over'} ${yard}` : low ? `Level with the houses of ${page.place}` : `Over the rooftops of ${page.place}`;
   const say = block >= 0 ? `Tower ${proj.towers[block]} stands across on this side.` : `${look}${that.length && !low ? `, towards ${list(that.slice(0, 2))}` : ''}.`;
   const top = reached(page, proj, at.tower);
   // looking round: the town follows the finger, and a flick carries on a little

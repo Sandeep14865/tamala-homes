@@ -30,6 +30,10 @@ function numbers(door) {
     return (await import('./parts.js')).buildParts({ dense: DENSE[door.tier], step: async () => { door.at(0.4 * (++n / 13)); await new Promise(r => setTimeout(r)); } });
   });
 }
+// what Amaravati Road still lacks, for the page that sells its flats: worked out the same way, but only when that page asks for it
+function complete(door) {
+  return door.work(workshop, import.meta.env.DEV ? 'module' : 'classic', 'complete').catch(async e => { console.warn('[tamala] no thread for the towers:', e.message); return (await import('./parts.js')).complete(); });
+}
 // told: called as soon as the graphics chip has its first work, which it does while the page builds itself
 export async function boot(canvas, gl, told) {
   const door = window.doorstep, tier = door.tier, E = createEngine(canvas, gl, tier), asked = new URLSearchParams(location.search).has('tier');   // asked: the pictures are taken at full sharpness, however long a frame takes
@@ -40,7 +44,7 @@ export async function boot(canvas, gl, told) {
   await E.survey(AREA, M.lamps, t => door.at(0.5 + 0.15 * t)); M.slide(0);
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none', risen: true }); });
 
-  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0, then = 0;
+  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0, then = 0, whole = 0, goal = 0;
   const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -48,7 +52,7 @@ export async function boot(canvas, gl, told) {
     // less motion: no flight. The picture fades, and the next view is simply there
     if (stage.calm) { const k = `${stage.key}|${p.x.toFixed(1)}|${p.z.toFixed(1)}|${p.yaw.toFixed(1)}|${p.w.toFixed(1)}`; if (held && k !== held.k) { veil = Math.min(1, veil + dt / 0.2); if (veil < 1) { p = held.p; hour = held.hour; } else held = { k, p, hour }; } else { if (!held) held = { k, p, hour }; else { held.p = p; held.hour = hour; } veil = Math.max(0, veil - dt / 0.35); } }
     // a new page: glide from where the camera is to where the new page wants it
-    if (stage.key !== key) { if (key !== null && prev) { from = { ...prev, also: { ...now2 } }; blend = 0; } key = stage.key; }
+    if (stage.key !== key) { if (key !== null && prev) { from = { ...prev, also: { ...now2 }, whole }; blend = 0; } key = stage.key; }
     if (blend < 1 && !stage.calm) { const e = ease(Math.min(1, blend + dt / 1.9)); p = { ...p }; for (const k of ALSO) if (from.also[k] !== undefined) p[k] = mix(from.also[k], p[k], e); }
     for (const k of ALSO) now2[k] = p[k];
     for (const k of LOOK) pose[k] = p[k]; pose.hour = hour;
@@ -108,7 +112,7 @@ export async function boot(canvas, gl, told) {
         // the furnished balcony takes its place while the camera looks the other way
         see = T1 > 0.62 ? Math.max(0.02, S1(on, 0.5, 1)) : 0; B.group.position.set(x + ox * step, up, z + oz * step); B.group.rotation.y = base * rad; B.arrange((0.5 - pose.sx) * 2 * half * aspect * (DEEP + step - back), tall); U.uStand.value.set(x, up, z, see ? 1 : 0); U.uOut.value.set(ox, oz);
       } else { stood = null; blink = 0; U.uStand.value.w = 0; }
-      if (B) B.group.visible = see > 0; M.scaffold.visible = !see; M.scaffold.userData.caster.userData.off = !!see; for (const m of M.name) m.visible = !(on > 0.001); pose.on = see; }
+      if (B) B.group.visible = see > 0; for (const m of M.name) m.visible = !(on > 0.001); pose.on = see; }
     // the flat as an architect's plan: straight down, almost without perspective
     planK += ((p.study > 0.5 && p.fin < 0.5 && stage.study.plan ? 1 : 0) - planK) * (1 - Math.exp(-dt / 0.28)); if (planK > 0.001) { pose.pitch = mix(pose.pitch, 89.4, planK); pose.yaw = mix(pose.yaw, 0, planK); pose.fov = mix(pose.fov, 14, planK); }
     prev = { ...pose };
@@ -143,8 +147,13 @@ export async function boot(canvas, gl, told) {
       // where the pointer crosses the pool, rings run out over the water
       const k = v[1] < -0.01 ? -o[1] / v[1] : 0, x = o[0] + v[0] * k, z = o[2] + v[2] * k; if (on && k > 0 && z > AT.pool[1] + 1 && Math.hypot(x - ripple[0], z - ripple[1]) > 5) { M.wet.uRing.value[ripple[2]++ % 4].set(x, z, U.uTime.value, 1); ripple[0] = x; ripple[1] = z; } }
 
+    /* Amaravati Road finished, where its flats are chosen and on their balconies (done): it goes up as the camera comes down to it, never faster than one can watch.
+       What changes behind a wall, or on the way to another page, is simply there */
+    if (opening && !M.whole.asked && stage.key === 'amaravati-road') { M.whole.asked = true; complete(door).then(N => { M.whole.bring(N); left = true; }); }
+    { const to = blend < 1 ? Math.max(from.whole, p.done) : p.done, cut = stage.calm || Math.abs(to - goal) > 0.9, k = M.whole.ready ? to : 0; goal = to; whole = cut ? k : whole + clamp(k - whole, -dt / 0.9, dt / 1.6); M.whole.set(whole); }
+
     /* what moves in the model */
-    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.fly.uKAt.value.set(...(home ? [AT.letters[0], FLOORS > 8 ? 84 : 34, 262] : [-40, 60, -640])); M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; M.toCome.visible = p.rest > 0.01; { const b = p.build, up = clamp((b - 0.015) / 0.06), off = clamp((b - 0.8) / 0.07), y = -72 * (1 - up * up * (3 - 2 * up)) - 72 * off * off * (3 - 2 * off); M.lift.visible = y > -70; M.lift.position.y = y; } M.inkB.uShow.value = p.rest * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
+    M.own.uBuild.value = p.build; M.ink.uShow.value = p.lines * (1 - 0.35 * L.night); M.ink.uRise.value = p.rise; M.ink.uInk.value.set(...(L.ink > 0.5 ? [1, 0.82, 0.5] : [0.06, 0.14, 0.11])); M.fly.uKites.value = p.kites; M.fly.uKAt.value.set(...(home ? [AT.letters[0], FLOORS > 8 ? 84 : 34, 262] : [-40, 60, -640])); M.flock.uFly.value = p.birds; M.birds.visible = p.birds > 0.02; M.kites.visible = p.kites > 0.02; M.draft.visible = p.lines > 0.01; const due = p.rest * M.whole.due(); M.toCome.visible = due > 0.01; { const b = p.build, up = clamp((b - 0.015) / 0.06), off = clamp((b - 0.8) / 0.07), y = -72 * (1 - up * up * (3 - 2 * up)) - 72 * off * off * (3 - 2 * off); M.lift.visible = y > -70; M.lift.position.y = y; } M.inkB.uShow.value = due * 0.8; M.inkB.uInk.value.copy(M.ink.uInk.value);
     M.drawer.visible = M.flatCast.visible = p.out > 0.001 || p.near < 0.9; if (M.drawer.visible && !M.flats[shown.bhk]) M.makeFlat(shown.bhk); M.slide(p.out); if (!stage.calm) M.tick(time, dt, home);
     M.way.uWay.value = p.way; M.way.uFromP.value = stage.way.from; M.way.uPick.value = stage.way.pick; M.way.uGrow.value += ((p.way > 0.3 ? 1 : 0) - M.way.uGrow.value) * (1 - Math.exp(-dt / 0.6));
     if (stage.study.bhk !== shown.bhk) { shown.bhk = stage.study.bhk; M.makeFlat(shown.bhk); for (const k in M.flats) { const on = +k === shown.bhk; M.flats[k].group.visible = on; M.flats[k].twins.forEach(t => { t.visible = on; }); } }
@@ -158,7 +167,7 @@ export async function boot(canvas, gl, told) {
     const study = p.study > 0.5; for (const c of E.casters.children) c.visible = study ? c === M.flatCast : c === M.flatCast ? M.flatCast.visible : c.userData.off !== true;
     const R = study ? 11.5 : p.r; focus.copy(T); if (study) focus.y += 0.6; if (R > 500) U.uFew.value.set(5, 8); else U.uFew.value.set(64, 64);
     if (open < 1) E.castShadow(focus, Math.max(60, pose.w * (stage.tall ? 0.95 : 0.62)));
-    else if (sunNow.distanceTo(old) > (R > 500 ? 0.006 : 1e-4) || focus.distanceTo(focusOld) > (R > 500 ? 2 : 0.01) || R !== frame.r || tick % (R > 500 ? 30 : 3) === 0 || frame.b !== p.build || frame.o !== p.out) { frame.r = R; E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; }
+    else if (sunNow.distanceTo(old) > (R > 500 ? 0.006 : 1e-4) || focus.distanceTo(focusOld) > (R > 500 ? 2 : 0.01) || R !== frame.r || tick % (R > 500 ? 30 : 3) === 0 || frame.b !== p.build || frame.o !== p.out || frame.w !== whole) { frame.r = R; E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; frame.w = whole; }
     tick++;
     E.fin.veil.value = Math.max(stage.calm ? veil : 0, blink * blink * (3 - 2 * blink)); E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
     E.fin.tilt.value = pose.tilt * (stage.tall ? 0.5 : 1); E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;
@@ -167,7 +176,7 @@ export async function boot(canvas, gl, told) {
 
     // what the first picture did without comes in while the camera rises. Once it has arrived, what is still to be made for further down the page
     // follows, one thing after the other: when the visitor is not scrolling, or if they never stop, now and then
-    if (left && opening && (E.left() || (open >= 1 && blend >= 1))) { idle = scrollY === wasY ? idle + dt : 0; wasY = scrollY; if ((still += dt) > (E.left() ? 0.05 : idle > 0.25 ? 0.2 : 0.8)) { still = 0; left = M.more(); } }
+    if (left && opening && (E.left() || (open >= 1 && blend >= 1))) { idle = scrollY === wasY ? idle + dt : 0; wasY = scrollY; if ((still += dt) > (E.left() ? 0.05 : p.done > 0 && !M.whole.ready ? 0.03 : idle > 0.25 ? 0.2 : 0.8)) { still = 0; left = M.more(); } }
 
     /* keep watch on the frame rate */
     if (!asked && open >= 1 && blend >= 1 && document.visibilityState === 'visible' && !stage.resting) { slow += dt; if (++count === 45) { const ms = (slow / 45) * 1000; if (ms > 21 && E.scale > E.least) { E.scale = Math.max(E.least, E.scale - (ms > 32 ? 0.24 : 0.12)); good = 0; } else if (ms < 17.4 && E.scale < 1 && ++good > 8) { E.scale = Math.min(1, E.scale + 0.06); good = 0; } slow = count = 0; } }
@@ -176,7 +185,7 @@ export async function boot(canvas, gl, told) {
   const api = {
     frame, E, M, U,
     open() { opening = true; stage.opened = true; then = 0; },
-    skip() { opening = true; open = wake = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1 && !left,
+    skip() { opening = true; open = wake = 1; stage.opened = true; }, settled: () => open >= 1 && blend >= 1 && !left && M.whole.asked === M.whole.ready && whole === goal,
     // where a point of the model is on the screen, or null when it is behind the camera
     where([x, y, z]) { V.set(x, y, z).project(cam); return V.z > 1 ? null : [(V.x * 0.5 + 0.5) * E.size2[0], (-V.y * 0.5 + 0.5) * E.size2[1], V.z]; },
     label(f) { labels.add(f); return () => labels.delete(f); },

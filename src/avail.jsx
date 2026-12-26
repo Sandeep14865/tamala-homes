@@ -59,8 +59,10 @@ export function Availability({ page, onPick }) {
       <div className="grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} />
       <span className={`flattag flattag--${f.status}`} ref={tag} aria-hidden="true"><b>{code} {STATUS[f.status].label.toLowerCase()}</b></span>
       {live && <button type="button" className={`avail__far${near ? ' is-on' : ''}`} tabIndex={near ? 0 : -1} aria-hidden={!near} onClick={() => setNear(false)}>{many ? 'See all the towers' : 'See the whole tower'}</button>}
-      <div className="tool tool--avail"><div className={`slab avail${many ? ' avail--many' : ''}`}>
-        <h2 id="availability-h">{n === flats.length ? <>All <span className="num">{n}</span> flats are available</> : <><span className="num">{n}</span> of <span className="num">{flats.length}</span> flats {n === 1 ? 'is' : 'are'} available</>}</h2>
+      <div className="tool tool--avail"><div className={`slab avail${many ? ' avail--many' : ''}${page.progress ? ' avail--soon' : ''}`}>
+        <h2 id="availability-h">{n === flats.length ? <>All <span className="num">{n}</span> flats are available</> : <><span className="num">{n}</span> of <span className="num">{flats.length}</span> flats <span className="avail__are">{n === 1 ? 'is' : 'are'} </span>available</>}</h2>
+        {/* towers that are still going up stand finished behind this card, so it says so */}
+        {page.progress && <p className="avail__as">Shown finished, as in {page.when[1]}. <a className="link" href="#progress">See the site now</a></p>}
         <div className="avail__row">
           <div className="seg" role="group" aria-label="Flat type">{[0, 2, 3].map(b => <button key={b} type="button" aria-pressed={filter === b} onClick={() => only(b)}>{b ? <>{b} BHK<span className="num">{left(b)}<span className="sr-only"> available</span></span></> : 'All'}</button>)}</div>
           {many && <div className="seg avail__towers" role="group" aria-label="Tower">{proj.towers.map(t => <button key={t} type="button" aria-label={`Tower ${t}`} aria-pressed={f.tower === t} onClick={() => { if (t !== f.tower) show(like(f, 1, t)[0] || byId.get(`${t}-${code}`)[0]); }}><span className="avail__word">Tower&nbsp;</span>{t}</button>)}</div>}
