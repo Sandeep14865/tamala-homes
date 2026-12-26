@@ -9,7 +9,6 @@ import { sunAt, toVec, lightAt } from './sun.js';
 import { AREA, AT, FLOORS, DENSE } from './places.js';
 import { topOf } from './towers.js';
 import workshop from './parts.worker.js?worker&url';
-import { standAt, floorY, DEEP } from './balcony.js';
 
 const V = new Vector3(), T = new Vector3(), rad = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t, ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -44,7 +43,7 @@ export async function boot(canvas, gl, told) {
   await E.survey(AREA, M.lamps, t => door.at(0.5 + 0.15 * t)); M.slide(0);
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.engine = null; document.documentElement.dataset.world = 'off'; stage.tell({ state: 'none', risen: true }); });
 
-  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, stood = null, blink = 0, up = 0, upV = 0, turn = 0, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0, then = 0, whole = 0, goal = 0;
+  let open = 0, opening = false, wake = 0, ripple = [0, 0, 0], from = null, blend = 1, ask = null, px = 0, py = 0, slow = 0, count = 0, good = 0, tick = 0, shown = { bhk: 3 }, key = null, mine = 0, prev = null, planK = 0, veil = 0, held = null, close = 0, spot = null, dress = 0, dressYaw = 0, cutK = 0, cutAt = null, left = true, still = 0, idle = 0, wasY = 0, lie = 0, then = 0, whole = 0, goal = 0;
   const now2 = {}; const labels = new Set(), cam = E.cam, sunNow = new Vector3(), old = new Vector3(9, 9, 9), focus = new Vector3(), focusOld = new Vector3(), pose = {};
   const ALSO = ['build', 'out', 'lines', 'rise', 'kites', 'birds', 'way', 'rest', 'cloud'], LOOK = ['x', 'y', 'z', 'yaw', 'pitch', 'w', 'h', 'fov', 'sx', 'sy', 'tilt', 'near', 'thick', 'mist'];
 
@@ -88,31 +87,6 @@ export async function boot(canvas, gl, told) {
       const c = cutK * cutK * (3 - 2 * cutK); U.uCutY.value = cutK < 0.004 ? 99 : D.y + mix(1.34, 0.03, c); if (!fin && cutK < 0.004) cutAt = null;
       if (F) { const on = !!cutAt && cutAt === CHOOSE[S.bhk].fittings && cutK > 0.02; F.tall.visible = on; if (on) F.tall.scale.y = mix(0.62, 1, c); if (p.study > 0.01) { const [x, z] = F.at(...CHOOSE[S.bhk].counter.at); U.uLay.value.set(...CHOOSE[S.bhk].floor.at.slice(0, 2), D.x + x, D.z + z); } }
       for (const [i, k] of PARTS.entries()) { const a = U.uFinA.value, b = U.uFinB.value, t = U.uFinK.value, v = stage.finish[k]; if (b.getComponent(i) !== v) { a.setComponent(i, b.getComponent(i)); b.setComponent(i, v); t.setComponent(i, 0); } t.setComponent(i, stage.calm ? 1 : Math.min(1, t.getComponent(i) + dt / LASTS[i])); } }
-    // the view from a balcony. The scroll takes the camera round to that side of the tower; on the way it turns from the tower to the town and
-    // backs in over the rail. Another floor is a ride in the lift; another side or tower is there after a blink. Dragging turns the head
-    { const S = stage.sight, on = S.key === stage.key ? p.sight : 0, tow = M.TWR[S.key] && M.TWR[S.key][S.tower], B = M.balcony(on > 0.001 && !!tow); let see = 0;
-      if (on > 0.001 && tow) {
-        const id = `${S.key} ${S.tower} ${S.side} ${S.unit}${stage.calm ? ` ${S.floor}` : ''}`, y = floorY(S.floor), stand = () => { stood = { id, tow, at: standAt(tow, S.side, S.unit) }; up = y; upV = 0; turn = S.turn; };
-        if (!stood || on < 0.03) { stand(); blink = 0; }
-        else if (stood.id !== id) { blink = Math.min(1, blink + dt / 0.16); if (blink >= 1) stand(); }
-        else { blink = Math.max(0, blink - dt / 0.36); for (let i = 0; i < 2; i++) { upV += (30 * (y - up) - 11 * upV) * dt / 2; up += upV * dt / 2; } if (Math.abs(y - up) < 0.002 && Math.abs(upV) < 0.01) { up = y; upV = 0; } }
-        turn += (S.turn - turn) * (1 - Math.exp(-dt / 0.11));
-        // standing there: on a tall screen a step further back, so that the town, the rail and what stands on it all fit above the card
-        const tall = stage.tall, { x, z, out: [ox, oz], off } = stood.at, fov = tall ? 66 : 47, half = Math.tan((fov * rad) / 2), [W, H] = E.size2, aspect = W / H, back = tall ? -0.12 : 0.24, step = tall ? 0.5 : 0, room = (p.mid + 0.5) * H - 74, far = 14;
-        const pitch1 = tall ? clamp((Math.atan2(0.53, DEEP + step - back - 0.1) - Math.atan(Math.max(20, room) * 2 * half / H)) / rad, -2, 9) : clamp(2 + (up - 5) * 0.16, 2, 7), eye = up + 1.6, base = Math.atan2(-ox, -oz) / rad;
-        // the way there. a0 is the side the camera comes from, a1 the balcony's; the middle of the circle slides over to the balcony's own line
-        const h0 = Math.tan((pose.fov * rad) / 2), d0 = Math.max(pose.w / (2 * h0 * aspect), tall ? 0 : pose.w / 2.3 / (2 * h0), pose.h / (2 * h0)), c0 = Math.cos(pose.pitch * rad) * d0, X0 = pose.x + Math.sin(pose.yaw * rad) * c0 - stood.tow[0], Y0 = pose.y + Math.sin(pose.pitch * rad) * d0, Z0 = pose.z + Math.cos(pose.yaw * rad) * c0 - stood.tow[1];
-        const S1 = (v, a, b) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, wrap = v => ((v % 360) + 540) % 360 - 180, a0 = Math.atan2(X0, Z0) / rad, da = wrap(base + 180 - a0), r0 = Math.hypot(X0, Z0), r1 = (ox ? 13 : 11) + back, ring = Math.min(24, r0);
-        const A = (a0 + da * S1(on, 0, 0.78)) * rad, R = r1 + (ring - r1) * (1 - S1(on, 0.45, 1)) + (r0 - ring) * (1 - S1(on, 0, 0.65)), mid = S1(on, 0.2, 0.8) * off;
-        const C = [stood.tow[0] + Math.sin(A) * R + Math.abs(oz) * mid, mix(Y0, eye, S1(on, 0, 0.82)), stood.tow[1] + Math.cos(A) * R + Math.abs(ox) * mid];
-        // it looks ahead, the way it is flying, while it turns
-        let dy = wrap(base - pose.yaw); if (da >= 0 ? dy > 60 : dy < -60) dy -= Math.sign(dy) * 360;
-        const T1 = S1(on, 0.08, 0.76), yaw = pose.yaw + dy * T1 - turn * S1(on, 0.7, 1), pitch = mix(pose.pitch, pitch1, S1(on, 0.1, 0.9)), fv = mix(pose.fov, fov, S1(on, 0.2, 1)), dist = mix(d0, far, S1(on, 0, 0.8)), cp = Math.cos(pitch * rad), e = S1(on, 0.1, 0.9);
-        const h = 2 * dist * Math.tan((fv * rad) / 2); Object.assign(pose, { x: C[0] - Math.sin(yaw * rad) * cp * dist, y: C[1] - Math.sin(pitch * rad) * dist, z: C[2] - Math.cos(yaw * rad) * cp * dist, yaw, pitch, fov: fv, h, w: h * Math.min(2.3, aspect) * 0.98, tilt: mix(pose.tilt, 0.14, e), near: mix(pose.near, 0.9 * far / dist, e), thick: mix(pose.thick, 1150, e), mist: mix(pose.mist, 0.35, e) });
-        // the furnished balcony takes its place while the camera looks the other way
-        see = T1 > 0.62 ? Math.max(0.02, S1(on, 0.5, 1)) : 0; B.group.position.set(x + ox * step, up, z + oz * step); B.group.rotation.y = base * rad; B.arrange((0.5 - pose.sx) * 2 * half * aspect * (DEEP + step - back), tall); U.uStand.value.set(x, up, z, see ? 1 : 0); U.uOut.value.set(ox, oz);
-      } else { stood = null; blink = 0; U.uStand.value.w = 0; }
-      if (B) B.group.visible = see > 0; for (const m of M.name) m.visible = !(on > 0.001); pose.on = see; }
     // the flat as an architect's plan: straight down, almost without perspective
     planK += ((p.study > 0.5 && p.fin < 0.5 && stage.study.plan ? 1 : 0) - planK) * (1 - Math.exp(-dt / 0.28)); if (planK > 0.001) { pose.pitch = mix(pose.pitch, 89.4, planK); pose.yaw = mix(pose.yaw, 0, planK); pose.fov = mix(pose.fov, 14, planK); }
     prev = { ...pose };
@@ -123,7 +97,7 @@ export async function boot(canvas, gl, told) {
     if (under) sunNow.set(-0.42, 0.66, 0.6).normalize(); else sunNow.set(...toVec({ alt, az }));
     const swap = clamp(Math.abs(s.alt + 0.03) / 0.03);     // sun and moon change places while neither is up
     U.uSun.value.copy(sunNow); U.uSunCol.value.set(...L.sun).multiplyScalar(swap); U.uSky.value.set(...L.sky); U.uSide.value.set(...L.side); U.uBounce.value.set(...L.bounce);
-    U.uFog.value.set(...L.fog); U.uTop.value.set(...L.top); U.uGlow.value.set(...L.glow); U.uNight.value = L.night; { const k = clamp(1 - Math.abs(pose.hour - stage.day.rise + 0.3) / 0.62); U.uDawn.value = Math.max(k * k * (3 - 2 * k), pose.on * 0.5); } U.uTime.value = stage.calm ? 3 : time % 3600;
+    U.uFog.value.set(...L.fog); U.uTop.value.set(...L.top); U.uGlow.value.set(...L.glow); U.uNight.value = L.night; { const k = clamp(1 - Math.abs(pose.hour - stage.day.rise + 0.3) / 0.62); U.uDawn.value = k * k * (3 - 2 * k); } U.uTime.value = stage.calm ? 3 : time % 3600;
 
     /* camera: a thing to look at, a bearing, a height, and how much of the model fits across the screen */
     px += (stage.pointer[0] - px) * (1 - Math.exp(-dt / 0.5)); py += (stage.pointer[1] - py) * (1 - Math.exp(-dt / 0.5));
@@ -131,11 +105,11 @@ export async function boot(canvas, gl, told) {
     T.set(pose.x, pose.y, pose.z);
     // close to the O the camera flies straight through it: the pointer lets go of it, and what is right beside the lens is still drawn
     const gate = clamp(1 - (Math.hypot(T.x + d * Math.cos(pose.pitch * rad) * Math.sin(pose.yaw * rad) - AT.gate[0], T.y + d * Math.sin(pose.pitch * rad) - AT.gate[1], T.z + d * Math.cos(pose.pitch * rad) * Math.cos(pose.yaw * rad) - AT.gate[2]) - 16) / 64), sway = stage.calm ? 0 : (1 - gate * gate * (3 - 2 * gate)) * ease(open);
-    const lean = sway * (1 - 0.62 * pose.on), yaw = (pose.yaw + px * 1.9 * lean) * rad, pitch = clamp(pose.pitch - py * 1.1 * lean, Math.min(2, pose.pitch), 89.9) * rad; cam.fov = pose.fov; cam.position.set(T.x + d * Math.cos(pitch) * Math.sin(yaw), T.y + d * Math.sin(pitch), T.z + d * Math.cos(pitch) * Math.cos(yaw)); cam.lookAt(T);
-    cam.near = mix(mix(Math.max(0.4, d * 0.03), 0.7, gate), 0.12, clamp(pose.on * 1.6 - 0.6)); cam.far = 5200; cam.setViewOffset(W, H, -pose.sx * W, -pose.sy * H, W, H); cam.updateMatrixWorld();
+    const yaw = (pose.yaw + px * 1.9 * sway) * rad, pitch = clamp(pose.pitch - py * 1.1 * sway, Math.min(2, pose.pitch), 89.9) * rad; cam.fov = pose.fov; cam.position.set(T.x + d * Math.cos(pitch) * Math.sin(yaw), T.y + d * Math.sin(pitch), T.z + d * Math.cos(pitch) * Math.cos(yaw)); cam.lookAt(T);
+    cam.near = mix(Math.max(0.4, d * 0.03), 0.7, gate); cam.far = 5200; cam.setViewOffset(W, H, -pose.sx * W, -pose.sy * H, W, H); cam.updateMatrixWorld();
     U.uHaze.value.set(d * pose.near, pose.thick, L.mist * pose.mist, 1);
     // the colour at the top of the picture, for the bar that stands there
-    { const e = Math.sin(Math.max(0, Math.atan((0.5 + pose.sy) * 2 * half) - pitch)), k = 1 - Math.exp(-e * 4.6), w = U.uDawn.value; stage.high = L.fog.map((v, i) => mix(mix(v, L.top[i], k), w > 0.5 && pose.on === 0 ? L.page[i] : [0.2, 0.27, 0.44][i], w)); }
+    { const e = Math.sin(Math.max(0, Math.atan((0.5 + pose.sy) * 2 * half) - pitch)), k = 1 - Math.exp(-e * 4.6), w = U.uDawn.value; stage.high = L.fog.map((v, i) => mix(mix(v, L.top[i], k), w > 0.5 ? L.page[i] : [0.2, 0.27, 0.44][i], w)); }
 
     /* the house that is the name: the line of light runs round its letters, then the rooms light up one after the other */
     const home = cam.position.z > AT.letters[1] && cam.position.y < 160; M.water.visible = cam.position.z > AT.pool[1] - 30 || open < 1; E.water.on = M.water.visible && home;   // on the way to a project the camera leaves the lake behind it, but it is still in the picture
@@ -147,7 +121,7 @@ export async function boot(canvas, gl, told) {
       // where the pointer crosses the pool, rings run out over the water
       const k = v[1] < -0.01 ? -o[1] / v[1] : 0, x = o[0] + v[0] * k, z = o[2] + v[2] * k; if (on && k > 0 && z > AT.pool[1] + 1 && Math.hypot(x - ripple[0], z - ripple[1]) > 5) { M.wet.uRing.value[ripple[2]++ % 4].set(x, z, U.uTime.value, 1); ripple[0] = x; ripple[1] = z; } }
 
-    /* Amaravati Road finished, where its flats are chosen and on their balconies (done): it goes up as the camera comes down to it, never faster than one can watch.
+    /* Amaravati Road finished, where its flats are chosen (done): it goes up as the camera comes down to it, never faster than one can watch.
        What changes behind a wall, or on the way to another page, is simply there */
     if (opening && !M.whole.asked && stage.key === 'amaravati-road') { M.whole.asked = true; complete(door).then(N => { M.whole.bring(N); left = true; }); }
     { const to = blend < 1 ? Math.max(from.whole, p.done) : p.done, cut = stage.calm || Math.abs(to - goal) > 0.9, k = M.whole.ready ? to : 0; goal = to; whole = cut ? k : whole + clamp(k - whole, -dt / 0.9, dt / 1.6); M.whole.set(whole); }
@@ -169,7 +143,7 @@ export async function boot(canvas, gl, told) {
     if (open < 1) E.castShadow(focus, Math.max(60, pose.w * (stage.tall ? 0.95 : 0.62)));
     else if (sunNow.distanceTo(old) > (R > 500 ? 0.006 : 1e-4) || focus.distanceTo(focusOld) > (R > 500 ? 2 : 0.01) || R !== frame.r || tick % (R > 500 ? 30 : 3) === 0 || frame.b !== p.build || frame.o !== p.out || frame.w !== whole) { frame.r = R; E.castShadow(focus, R, study ? 0.012 : 0.045); old.copy(sunNow); focusOld.copy(focus); frame.b = p.build; frame.o = p.out; frame.w = whole; }
     tick++;
-    E.fin.veil.value = Math.max(stage.calm ? veil : 0, blink * blink * (3 - 2 * blink)); E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
+    E.fin.veil.value = stage.calm ? veil : 0; E.fin.veilC.value.set(...L.fog); U.uCloud.value = p.cloud * (1 - L.night) * (study ? 0 : 1);
     E.fin.tilt.value = pose.tilt * (stage.tall ? 0.5 : 1); E.fin.focus.value = 0.5 + pose.sy; E.fin.bloom.value = 0.9 + 0.5 * L.night;
     E.draw();
     for (const f of labels) f();

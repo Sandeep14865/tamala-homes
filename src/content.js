@@ -81,7 +81,7 @@ const last = flatsFor('arundelpet').filter(f => f.status === 'available');
 // a link that is both takes the finished flat along on the visit
 const Q = {
   carpet: ['What is the carpet area?', `${CARPET[2]} sq ft in a 2 BHK and ${CARPET[3]} sq ft in a 3 BHK, with ${area(2, true)} and ${area(3, true)} sq ft of balconies on top. The ${SUPER[2]} and ${SUPER[3]} sq ft you see elsewhere are the super built-up areas.`, 'See the floor plans', '#plans'],
-  facing: ['Which way do the flats face, and do they follow Vastu?', 'The 2 BHK flats face west and the 3 BHK flats face east. In both, the entrance is in the east, the pooja room in the north-east, the kitchen in the south-east and the master bedroom in the south-west.', 'Look out from a floor', '#view'],
+  facing: ['Which way do the flats face, and do they follow Vastu?', 'The 2 BHK flats face west and the 3 BHK flats face east. In both, the entrance is in the east, the pooja room in the north-east, the kitchen in the south-east and the master bedroom in the south-west.', 'See it on the plan', '#plans'],
   finished: ['Can I see a finished flat before I decide?', 'Yes. Our tower in Arundelpet was finished in 2026 with the same two sizes and the same plans. Its show flat is open on any day of the week.', 'Add it to my visit', 'both'],
   finishes: ['Can I choose the tiles and fittings?', 'Yes. Floor tiles, the kitchen counter and the bathroom fittings are picked from three sets at our office, and you can try them on this page first.', 'Try the finishes', '#finishes'],
   hold: ['How do I hold a flat?', 'Pick it on the availability board and send it to us on WhatsApp. It is held for you once we confirm the booking in writing.', 'Pick a flat', '#availability'],

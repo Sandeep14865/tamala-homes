@@ -8,7 +8,6 @@ import { GOR, GF, AT, FLAT_FLOOR } from './places.js';
 import { plant, sky } from './flora.js';
 import { topOf, STILT, FH, TW, TD } from './towers.js';
 import { buildFlat, sizeOf } from './flat.js';
-import { makeBalcony } from './balcony.js';
 import { PLAZA, paintMuggu } from './muggu.js';
 import { PLANS } from '../data.js';
 
@@ -143,10 +142,9 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   // a room of the flat, tinted when it is picked from the list; and the door swings for the plan view
   const mark = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: 0xe0a526, ...CLEAR, opacity: 0.46 })); mark.material.color.setRGB(0.878, 0.647, 0.149); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.02; mark.visible = false; mark.renderOrder = 3; drawer.add(mark);
 
-  // what is further down the page is made after the opening, one thing after the other (more), or when it is first asked for: the flat, the balcony,
-  // the frame round a chosen flat. Each is drawn once unseen, while the visitor still looks at the first view, or the screen would stop when it first appears
-  let balcony = null; const balconyOf = make => { if (make && !balcony) { balcony = makeBalcony(clear); E.scene.add(balcony.group); } return balcony; };
-  const later = [() => E.ask(inner(), clear, stMat, cage.children[0].material), () => { later.push(...[...makeFlat(3).group.children].reverse().map(m => () => E.once(m))); }, () => { later.push(() => E.once(balconyOf(true).group), () => E.once(cage.children[0]), () => E.once(mark)); }];
+  // what is further down the page is made after the opening, one thing after the other (more), or when it is first asked for: the flat and
+  // the frame round a chosen one. Each is drawn once unseen, while the visitor still looks at the first view, or the screen would stop when it first appears
+  const later = [() => E.ask(inner(), clear, stMat, cage.children[0].material), () => { later.push(...[...makeFlat(3).group.children].reverse().concat(cage.children[0], mark).map(m => () => E.once(m))); }];
   const more = () => { if (E.letIn()) return true; if (later.length && later[0]() !== false) later.shift(); return later.length > 0; };
 
   // the window that lights when a visit is booked
@@ -160,7 +158,7 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   E.add(new Mesh(shape(N.ground), wall));
   N.chunks.forEach(p => add(p));
   const H = N.house;
-  const name = [add(H.shell, { mirrored: true }), add(H.line, { depth: null, height: null, mirrored: true }), E.add(new Mesh(shape(H.rooms), inside), { mirrored: true })]; add(N.front, { height: null, mirrored: true });
+  add(H.shell, { mirrored: true }); add(H.line, { depth: null, height: null, mirrored: true }); E.add(new Mesh(shape(H.rooms), inside), { mirrored: true }); add(N.front, { height: null, mirrored: true });
   twin(shape(H.cast));
   // the people out for a walk, and the lamps on the water
   const strollers = [];
@@ -185,7 +183,7 @@ export async function buildModel(E, coming, { dense = 1, asked = () => {} } = {}
   const kites = new Mesh(lines({ position: [N.kites.position, 3], col: [N.kites.col, 3], q: [N.kites.q, 4] }), kitesM); kites.frustumCulled = false; E.scene.add(kites); E.late(kites);
 
   return {
-    lamps: N.lamps, name, water, wet, balcony: balconyOf, more, whole, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
+    lamps: N.lamps, water, wet, more, whole, drawer, flats, makeFlat, hatch, own, ink, way, inkB, toCome, lift, PINS, HOMES3, mine, status, mark, TWR, flock, fly, flatCast, site, birds, kites, draft,
     // the flat's place: 0 at home in the tower, 1 all the way out
     slide(t) { const k = t * t * (3 - 2 * t); drawer.position.set(tx - TW / 2 + room.w / 2 - 0.6 - 19 * k, FLOOR_Y + 0.02, tz + TD / 2 - room.d / 2 + 0.2); hatch.position.y = -FH * 1.02 * Math.min(1, t * 5); hatch.position.x = tx - 0.2 * Math.min(1, t * 12); hatch.position.z = tz + 0.2 * Math.min(1, t * 12); },
     tick(time, dt, front) {

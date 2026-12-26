@@ -9,7 +9,7 @@ const now = new Date();
 const subs = new Set(), frames = new Set();
 export const stage = {
   now, day: dayOf(now), state: 'idle', view: null, calm: false, tall: false,
-  study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, near: false }, sight: { key: null, tower: 0, floor: 1, side: 'W', unit: 'A', turn: 0 }, finish: { part: null, floor: 0, counter: 0, fittings: 0 }, ask: 0, high: null, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
+  study: { bhk: 3, plan: false, room: null, look: false, over: null, tell: null }, avail: { key: null, flat: null, index: -1, near: false }, finish: { part: null, floor: 0, counter: 0, fittings: 0 }, ask: 0, high: null, spin: 0, spun: 0, way: { from: 0, pick: -1 }, pointer: [0, 0], seen: -1e9,
   on(f) { subs.add(f); return () => subs.delete(f); }, onFrame(f) { frames.add(f); return () => frames.delete(f); },
   tell(patch) { Object.assign(stage, patch); subs.forEach(f => f()); },
   out: { hour: 7, night: 0 }, engine: null, opened: false, entered: false, risen: false, late: false,   // entered: the loader is going; opened: the camera may leave the ground; risen: it is up far enough for the first words
@@ -33,7 +33,7 @@ function curve(x, v) {
 
 /* ---------- the script ---------- */
 // what every value is until a shot says otherwise
-const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5, mid: 0, sight: 0, fin: 0, done: 0 };
+const REST = { x: 0, y: 0, z: 360, yaw: 0, pitch: 55, w: 560, h: 0, fov: 32, sx: 0, sy: 0, hour: 'n0', r: 0, tilt: 0.6, build: 1, lines: 0, rise: 0, out: 0, kites: 0, birds: 0, study: 0, way: 0, near: 0.95, thick: 700, mist: 0.5, avail: 0, orbit: 0, rest: 0, cloud: 0.5, mid: 0, fin: 0, done: 0 };
 const KEYS = Object.keys(REST);
 let script = null, curves = null, marks = [], walls = [], drift = null, watch = null, kept = null, spans = {}, tallness = 0;
 export function direct(make, key) {

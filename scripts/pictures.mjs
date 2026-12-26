@@ -15,9 +15,9 @@ async function stills(kind, width, height, scale) {
   const save = async (name, png) => { const o = await sharp(png).webp({ quality: 74, effort: 5 }).toFile(resolve(dir, `${name}-${kind}.webp`)); console.log(`media/day/${name}-${kind}.webp  ${Math.round(o.size / 1024)} KB`); };
   try {
     await b.page('/', '.page'); for (const [beat, t] of HOME) if (want(beat)) await save(beat, await b.shot(beat, t));
-    // on a project's page: its towers at dusk, with no flat picked (a still can't follow the board), the view from a balcony, and once the living room the finishes are chosen in.
+    // on a project's page: its towers at dusk, with no flat picked (a still can't follow the board), and once the living room the finishes are chosen in.
     // Amaravati Road is shown finished where its flats are chosen, so its last scene has a picture of its own, as the site is now
-    for (const [i, k] of PROJECTS.entries()) { const list = [[`night${i}`, 'avail', 0.5], [`view${i}`, 'sight', 0.45], ...(k === 'gorantla' ? [['finish', 'finish', 0.4]] : []), ...(k === 'amaravati-road' ? [['visit1', 'visit', 0.4]] : [])].filter(l => want(l[0])); if (!list.length) continue; await b.page(`/projects/${k}`, '.page'); for (const [name, beat, t] of list) { if (beat === 'avail') await b.run('void (__stage.avail = { ...__stage.avail, flat: null, near: false })'); await save(name, await b.shot(beat, t)); } }
+    for (const [i, k] of PROJECTS.entries()) { const list = [[`night${i}`, 'avail', 0.5], ...(k === 'gorantla' ? [['finish', 'finish', 0.4]] : []), ...(k === 'amaravati-road' ? [['visit1', 'visit', 0.4]] : [])].filter(l => want(l[0])); if (!list.length) continue; await b.page(`/projects/${k}`, '.page'); for (const [name, beat, t] of list) { if (beat === 'avail') await b.run('void (__stage.avail = { ...__stage.avail, flat: null, near: false })'); await save(name, await b.shot(beat, t)); } }
   } finally { await b.close(); }
 }
 async function share() {

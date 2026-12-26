@@ -21,7 +21,6 @@ export const U = {
   // the finishes somebody picked for the floor, the counter and the fittings: what was there, what comes, how far along that is; where the
   // laying starts (plan feet) and where the plan begins; and the section: what stands on this side of two planes sinks to a height
   uFinA: { value: new Vector3() }, uFinB: { value: new Vector3() }, uFinK: { value: new Vector3(1, 1, 1) }, uLay: { value: new Vector4(25, 6, 0, 0) }, uPlan: { value: new Vector4(1, 1, 0, 0) }, uCutX: { value: new Vector2() }, uCutZ: { value: new Vector2() }, uCutY: { value: 99 },
-  uStand: { value: new Vector4(0, 0, 0, 0) }, uOut: { value: new Vector2(0, -1) },   // the balcony somebody stands on: the middle of its door, its floor, 1 when in use; and which way is out
 };
 
 const VARY = /* glsl */`
@@ -55,8 +54,8 @@ vec3 stone(int k, vec3 P) {
 // three metals: chrome, brass, matt black (a is how matt)
 vec4 metal(int k) { return k == 0 ? vec4(.80, .82, .84, 0.) : k == 1 ? vec4(.86, .55, .17, 0.) : vec4(.022, .023, .024, 1.); }
 `;
-// Everything outdoors is drawn by one program: walls, trees, cars, people, the tower that goes up. And everything in the furnished flat and on the
-// balcony by another. three.js would make one for every way a shape can stand (once or in many places, tinted, swaying, seen from both sides), and
+// Everything outdoors is drawn by one program: walls, trees, cars, people, the tower that goes up. And everything in the furnished flat
+// by another. three.js would make one for every way a shape can stand (once or in many places, tinted, swaying, seen from both sides), and
 // each of them keeps a first visitor waiting a fifth of a second.
 // Raw materials it leaves alone, so what differs is told by numbers here: a list a shape does not have reads as the value in ALONE
 const RAW = 'precision highp float; precision highp int; precision highp sampler2D;\n', ALONE = { aStep: [-1, 0], aTint: [1, 1, 1, 2] };
@@ -72,11 +71,8 @@ layout(location = 0) out highp vec4 colour; uniform vec3 cameraPosition;
 `;
 const VERT = /* glsl */`
 #ifdef CITY
-uniform float uBuild; uniform vec4 uStand; uniform vec2 uOut;
-#endif
-#if defined(CITY) || defined(INDOOR)
-uniform float uLeaf, uTime, uWind;
-#else
+uniform float uBuild, uLeaf, uTime, uWind;
+#elif !defined(INDOOR)
 attribute vec4 aCol; attribute vec2 aUv; attribute vec4 aMat;
 #endif
 ${VARY}
@@ -88,16 +84,12 @@ void main() {
     float s = smoothstep(aStep.x, aStep.x + .05, uBuild); p.y += (1. - s) * (1. - s) * aStep.y; vec4 w = vec4(p, 1.);
     // one of many: its own place (a list that is not there reads 0 0 0 1), its own colour and number
     if (instanceMatrix[0].w < .5) { w = instanceMatrix * w; n = mat3(instanceMatrix) * n; }
-    bool one = aTint.a < 1.5; if (one) { vC.rgb *= aTint.rgb; vM.y = aTint.a * 255.; }
+    if (aTint.a < 1.5) { vC.rgb *= aTint.rgb; vM.y = aTint.a * 255.; }
   #else
     vec4 w = vec4(p, 1.);
   #endif
   w = modelMatrix * w; n = mat3(modelMatrix) * n;
   #ifdef CITY
-    // the tower's own balcony is a few boxes: it draws back into the wall and leaves its place to the furnished one (balcony.js)
-    if (uStand.w > .5 && !one && uLeaf < .5) { vec3 r = w.xyz - uStand.xyz; float o = dot(r.xz, uOut), l = abs(r.x * uOut.y - r.z * uOut.x); if (o > .02 && o < 2.1 && l < 3.3 && r.y > -.3 && r.y < 2.7) w.xz -= uOut * 4.; }
-  #endif
-  #if defined(CITY) || defined(INDOOR)
     // leaves move in the wind
     if (uLeaf > .5) { float k = max(0., position.y - .5) * .02 * uWind; w.xz += k * vec2(sin(uTime * 1.3 + w.x * .11 + w.z * .07), cos(uTime * 1.1 + w.z * .13)); }
   #endif
@@ -153,7 +145,7 @@ const FRAG = /* glsl */`
 ${VARY}
 ${COMMON}
 uniform vec2 uRes; uniform sampler2D uMuggu; uniform vec4 uMugguAt; uniform float uQuiet;
-#if defined(CITY) || defined(INDOOR)
+#ifdef CITY
 uniform float uLeaf;
 #define IS_LEAF (uLeaf > .5)
 #else
@@ -211,7 +203,7 @@ void main() {
     rough = 1. - .75 * win * see;
     float on = step(.58, fract(r * 31.7 + seed)) * smoothstep(.15 + .7 * fract(r * 5.3), .25 + .7 * fract(r * 5.3), uNight);
     emit = mix(vec3(1., .56, .17), vec3(1., .77, .42), fract(r * 9.1)) * win * on * (1.2 + 1.5 * fract(r * 3.7)) * mix(2.3, 1., see); glow = win * on * .85;
-    // from close by, as from a balcony, a window has a frame, a grille and curtains, and what lights it is a lamp in the room
+    // from close by a window has a frame, a grille and curtains, and what lights it is a lamp in the room
     float big = smoothstep(.026, .009, max(fw.x, fw.y)); if (big > .01 && win > .01) {
       vec2 w = vec2((f.x - wide) / (1. - 2. * wide), (f.y - .3) / .46), e = fw / vec2(1. - 2. * wide, .46);
       float bars = band(w.x, .485, .515, e.x) + band(fract(w.y * 5.), .45, .55, e.y * 5.) * .55 + 1. - band(w.x, .035, .965, e.x) * band(w.y, .05, .95, e.y);
@@ -247,12 +239,6 @@ void main() {
     n = normalize(vec3(g.x, 1., g.y)); rough = .03; float caust = pow(1. - abs(vnoise(q * 1.7 + t) - vnoise(q * 1.9 - t)), 9.);
     alb = mix(alb, alb * 1.7, caust * .5);
   }
-  #endif
-
-  #ifdef INDOOR
-    if (kind == 4) { emit = alb * (.5 + 2.7 * uNight); glow = .25 + .6 * uNight; }
-    // boards: the grain runs along them (vUv2 is in metres)
-    else if (kind == 15) { float g = vnoise(vec2(vUv2.x * 1.7 + seed * 40., vUv2.y * 46.)) * .6 + vnoise(vec2(vUv2.x * 5. + seed * 9., vUv2.y * 150.)) * .4, k = vnoise(vec2(vUv2.x * .9 + seed * 17., vUv2.y * 9.)); alb *= .72 + .42 * g + .16 * k; rough = .55; }
   #endif
 
   #ifdef HOME
@@ -333,8 +319,8 @@ export const CLEAR = { transparent: true, depthWrite: false, blending: CustomBle
 const shared = (where, uniforms, fragmentShader, side) => new RawShaderMaterial({ glslVersion: GLSL3, uniforms, vertexShader: RAW_VERT + VERT, fragmentShader: RAW_FRAG + fragmentShader, defines: { BLOCK: TIER.block, TAPS: TIER.taps, [where]: '' }, defaultAttributeValues: ALONE, side });
 // outdoors; leaf: trees, which sway and let the light through; own: how far the thing is built, where that differs from the rest
 export const plaster = ({ leaf = false, own = {} } = {}) => shared('CITY', { ...U, uLeaf: { value: leaf ? 1 : 0 }, ...own }, FRAG, leaf ? DoubleSide : FrontSide);
-// the furnished flat and the balcony; map: a floor that is a painted picture
-export const inner = ({ leaf = false, map = null, own = {} } = {}) => shared('INDOOR', { ...U, uLeaf: { value: leaf ? 1 : 0 }, uTex: { value: map }, uPainted: { value: map ? 1 : 0 }, ...own }, FRAG, leaf ? DoubleSide : FrontSide);
+// the furnished flat; map: a floor that is a painted picture
+export const inner = ({ map = null, own = {} } = {}) => shared('INDOOR', { ...U, uTex: { value: map }, uPainted: { value: map ? 1 : 0 }, ...own }, FRAG, FrontSide);
 // the rooms of the open house
 export const rooms = () => new ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { BLOCK: TIER.block, TAPS: TIER.taps, HOME: '' } });
 // clear glass: mostly what is behind it, the sky at a glance, a glint of the sun

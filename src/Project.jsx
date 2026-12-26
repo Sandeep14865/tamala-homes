@@ -1,6 +1,6 @@
 // One project. Plain walls carry the words and the photographs; between them wide openings look onto the live model: the towers in
-// daylight, the town with the ways to the places people go, the towers at dusk, where the flat you pick lights up or turns red, the
-// view from a balcony, one flat with its rooms and finishes, and, while this one is going up, the finished tower to walk through first.
+// daylight, the town with the ways to the places people go, the towers at dusk, where the flat you pick lights up or turns red, one
+// flat with its rooms and finishes, and, while this one is going up, the finished tower to walk through first.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
@@ -11,7 +11,6 @@ import { Visit, Footer, Photo, Wall, wa } from './components.jsx';
 import { Town } from './town.jsx';
 import { RoomTool, Rooms } from './rooms.jsx';
 import { Availability } from './avail.jsx';
-import { Sight } from './sight.jsx';
 import { Finish } from './finish.jsx';
 import { useStage } from './World.jsx';
 import { stage, direct } from './world/stage.js';
@@ -19,7 +18,7 @@ import { project as script } from './scripts.js';
 import { PLANS, flatsFor, nf } from './data.js';
 import { PAGES, ORDER, QUESTIONS, details } from './content.js';
 
-const LINKS = key => [['Location', '#location', 'town'], ['Availability', '#availability', 'avail'], ['View', '#view', 'sight'], ['Photos', '#gallery', 'gallery'], ['Floor plans', '#plans', 'plan'], ...(key === 'arundelpet' ? [] : [['Finishes', '#finishes', 'finish']]), ['Questions', '#questions', 'questions']];
+const LINKS = key => [['Location', '#location', 'town'], ['Availability', '#availability', 'avail'], ['Photos', '#gallery', 'gallery'], ['Floor plans', '#plans', 'plan'], ...(key === 'arundelpet' ? [] : [['Finishes', '#finishes', 'finish']]), ['Questions', '#questions', 'questions']];
 
 /* ---------- the flat: its rooms, plus the numbers a buyer compares ---------- */
 function PlanFacts() {
@@ -112,7 +111,7 @@ function Others({ page }) {
 
 export default function Project({ page }) {
   useLayoutEffect(() => { document.title = `${page.name}: ${page.title}`; direct(script(page.key), page.key); }, [page]);
-  const i = ORDER.indexOf(page.key), [flat, setFlat] = useState(null), rising = page.key !== 'arundelpet';
+  const i = ORDER.indexOf(page.key), rising = page.key !== 'arundelpet';
   const flats = useMemo(() => flatsFor(page.key), [page.key]), left = flats.filter(f => f.status === 'available').length, fact = n => page.facts.find(([k]) => k === n)[1];
   return (
     <>
@@ -140,8 +139,7 @@ export default function Project({ page }) {
         </Wall>
         {/* where it is comes before which flat: the first thing people ask about a building is its place */}
         <Beat id="town" name="location" h={2.1} stop={0.34} className="beat--town" label="location-h"><Town page={page} /></Beat>
-        <Beat id="avail" name="availability" h={1.75} lap={0.4} stop={0.2} className="beat--side beat--avail" label="availability-h"><Availability page={page} onPick={setFlat} /></Beat>
-        <Beat id="sight" name="view" h={1.8} lap={0.15} stop={0.35} className="beat--side beat--sight" label="view-h"><Sight page={page} flat={flat} /></Beat>
+        <Beat id="avail" name="availability" h={1.75} lap={0.4} stop={0.2} className="beat--side beat--avail" label="availability-h"><Availability page={page} /></Beat>
         <Gallery page={page} />
         {page.progress && (
           <Beat id="site" name="progress" h={1.75} stop={0.3} className="beat--side" label="progress-h">
